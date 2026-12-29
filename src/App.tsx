@@ -1071,6 +1071,7 @@ function App() {
                     <tr>
                       <th className="row-index">#</th>
                       <th>Cliente / Lead</th>
+                      <th>WhatsApp</th>
                       <th>Telefone</th>
                       <th>E-mail</th>
                       <th>Origem</th>
@@ -1090,6 +1091,10 @@ function App() {
                           {record.client
                             ? <TextCell value={record.client.full_name} onSave={value => saveClient(record.client!.id, { full_name: value })} />
                             : <span className="missing-client">LEAD SEM CLIENTE VINCULADO</span>}
+                        </td>
+                        <td>{record.client
+                          ? <button type="button" className="whatsapp-row-button" onClick={() => openWhatsApp(record.client!, record.lead?.interest_summary)} disabled={!record.client.phone || record.client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button>
+                          : <span className="muted-cell">—</span>}
                         </td>
                         <td>{record.client ? <TextCell value={record.client.phone} type="tel" onSave={value => saveClient(record.client!.id, { phone: value || null })} /> : '—'}</td>
                         <td>{record.client ? <TextCell value={record.client.email} type="email" onSave={value => saveClient(record.client!.id, { email: value || null })} /> : '—'}</td>
@@ -1111,10 +1116,6 @@ function App() {
                           : <span className="muted-cell">—</span>}
                         </td>
                         <td className="date-cell">{formatDate(record.created_at)}</td>
-                        <td>{record.client
-                          ? <button type="button" className="whatsapp-row-button" onClick={() => openWhatsApp(record.client!, record.lead?.interest_summary)} disabled={!record.client.phone || record.client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button>
-                          : <span className="muted-cell">—</span>}
-                        </td>
                       </tr>
                     ))}
                     {filteredRecords.length === 0 && <tr><td colSpan={11}><div className="empty-state"><strong>Nenhum registro encontrado</strong><span>Altere os filtros ou cadastre um novo cliente/lead.</span></div></td></tr>}
