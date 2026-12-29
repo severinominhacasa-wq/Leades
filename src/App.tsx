@@ -37,7 +37,6 @@ type Lead = {
   updated_at: string
 }
 
-type TabName = 'leads' | 'clients'
 type ImportKind = 'new' | 'update' | 'conflict'
 
 type ImportCandidate = {
@@ -82,28 +81,6 @@ const PRIORITY_OPTIONS = [
   ['alta', 'Alta'],
   ['critica', 'Crítica'],
 ] as const
-
-const CLIENT_COLUMNS = [
-  { header: 'Nome', key: 'full_name', width: 30 },
-  { header: 'E-mail', key: 'email', width: 30 },
-  { header: 'Telefone', key: 'phone', width: 18 },
-  { header: 'Origem', key: 'source', width: 20 },
-  { header: 'Observações', key: 'notes', width: 42 },
-  { header: 'Não contatar', key: 'do_not_contact', width: 15 },
-  { header: 'Criado em', key: 'created_at', width: 20 },
-]
-
-const LEAD_COLUMNS = [
-  { header: 'Nome', key: 'full_name', width: 28 },
-  { header: 'E-mail', key: 'email', width: 28 },
-  { header: 'Telefone', key: 'phone', width: 18 },
-  { header: 'Origem', key: 'source', width: 18 },
-  { header: 'Etapa', key: 'status', width: 24 },
-  { header: 'Prioridade', key: 'priority', width: 14 },
-  { header: 'Interesse', key: 'interest_summary', width: 36 },
-  { header: 'Próximo passo', key: 'next_step', width: 32 },
-  { header: 'Recebido em', key: 'received_at', width: 20 },
-]
 
 function normalize(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
@@ -252,11 +229,13 @@ function App() {
   const [clients, setClients] = useState<Client[]>([])
   const [leads, setLeads] = useState<Lead[]>([])
   const [loadingData, setLoadingData] = useState(false)
-  const [activeTab, setActiveTab] = useState<TabName>('leads')
   const [search, setSearch] = useState('')
   const [stageFilter, setStageFilter] = useState('all')
   const [priorityFilter, setPriorityFilter] = useState('all')
   const [sourceFilter, setSourceFilter] = useState('all')
+  const [recordTypeFilter, setRecordTypeFilter] = useState('all')
+  const [sortField, setSortField] = useState<'full_name' | 'phone' | 'source' | 'status' | 'priority' | 'created_at' | 'recordType'>('created_at')
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
   const [notice, setNotice] = useState('')
   const [lastSync, setLastSync] = useState<Date | null>(null)
   const [showNewModal, setShowNewModal] = useState(false)
@@ -433,7 +412,7 @@ function App() {
   }
 
   function openNewModal() {
-    setCreateAsLead(activeTab === 'leads')
+    setCreateAsLead(true)
     setNewName('')
     setNewEmail('')
     setNewPhone('')
@@ -542,72 +521,106 @@ function App() {
     return result
   }, [leads])
 
-  const filteredClients = useMemo(() => {
-    const query = normalize(search)
-    return clients.filter(client => {
-      const matchText = !query || normalize([
-        client.full_name, client.email ?? '', client.phone ?? '', client.source ?? '', client.notes ?? '',
-      ].join(' ')).includes(query)
-      const matchSource = sourceFilter === 'all' || (client.source ?? '').toLowerCase() === sourceFilter
-      return matchText && matchSource
+  const combinedRecords = useMemo(() => {
+    const leadRows = leads.map(lead => {
+      const client = lead.client_id ? clientById.get(lead.client_id) ?? null : null
+      return {
+        id: `lead:${lead.id}`,
+        recordType: 'lead' as const,
+        client,
+        lead,
+        full_name: client?.full_name ?? 'LEAD SEM CLIENTE',
+        phone: client?.phone ?? null,
+        email: client?.email ?? null,
+        source: lead.source ?? client?.source ?? null,
+        status: lead.status,
+        priority: lead.priority,
+        interest_summary: lead.interest_summary,
+        next_step: lead.next_step,
+        created_at: lead.created_at,
+      }
     })
-  }, [clients, search, sourceFilter])
+    const clientsWithoutLead = clients
+      .filter(client => !leads.some(lead => lead.client_id === client.id))
+      .map(client => ({
+        id: `client:${client.id}`,
+        recordType: 'cliente' as const,
+        client,
+        lead: null,
+        full_name: client.full_name,
+        phone: client.phone,
+        email: client.email,
+        source: client.source,
+        status: 'sem_lead',
+        priority: '',
+        interest_summary: null,
+        next_step: null,
+        created_at: client.created_at,
+      }))
+    return [...leadRows, ...clientsWithoutLead]
+  }, [clients, leads, clientById])
 
-  const filteredLeads = useMemo(() => {
+  const filteredRecords = useMemo(() => {
     const query = normalize(search)
-    return leads.filter(lead => {
-      const client = lead.client_id ? clientById.get(lead.client_id) : undefined
-      const matchText = !query || normalize([
-        client?.full_name ?? '', client?.email ?? '', client?.phone ?? '', lead.source, lead.interest_summary ?? '', lead.next_step ?? '',
-      ].join(' ')).includes(query)
-      const matchStage = stageFilter === 'all' || lead.status === stageFilter
-      const matchPriority = priorityFilter === 'all' || lead.priority === priorityFilter
-      return matchText && matchStage && matchPriority
-    })
-  }, [leads, clientById, search, stageFilter, priorityFilter])
-
-  const visibleCount = activeTab === 'leads' ? filteredLeads.length : filteredClients.length
+    return combinedRecords
+      .filter(record => {
+        const matchText = !query || normalize([
+          record.full_name, record.email ?? '', record.phone ?? '', record.source ?? '',
+          record.interest_summary ?? '', record.next_step ?? '',
+        ].join(' ')).includes(query)
+        const matchStage = stageFilter === 'all' || record.status === stageFilter
+        const matchPriority = priorityFilter === 'all' || record.priority === priorityFilter
+        const matchSource = sourceFilter === 'all' || normalize(record.source ?? '') === normalize(sourceFilter)
+        const matchType = recordTypeFilter === 'all' || record.recordType === recordTypeFilter
+        return matchText && matchStage && matchPriority && matchSource && matchType
+      })
+      .sort((a, b) => {
+        const left = a[sortField] ?? ''
+        const right = b[sortField] ?? ''
+        const comparison = sortField === 'created_at'
+          ? new Date(String(left)).getTime() - new Date(String(right)).getTime()
+          : String(left).localeCompare(String(right), 'pt-BR', { numeric: true, sensitivity: 'base' })
+        return sortDirection === 'asc' ? comparison : -comparison
+      })
+  }, [combinedRecords, search, stageFilter, priorityFilter, sourceFilter, recordTypeFilter, sortField, sortDirection])
 
   async function exportExcel(templateOnly = false) {
     const workbook = new ExcelJS.Workbook()
     workbook.creator = 'Leades'
     workbook.created = new Date()
-    const isLeadTab = activeTab === 'leads'
-    const sheet = workbook.addWorksheet(isLeadTab ? 'Leads' : 'Clientes')
-    const columns = isLeadTab ? LEAD_COLUMNS : CLIENT_COLUMNS
+    const sheet = workbook.addWorksheet('Clientes e Leads')
+    const columns = [
+      { header: 'Nome', key: 'full_name', width: 30 },
+      { header: 'Telefone', key: 'phone', width: 18 },
+      { header: 'E-mail', key: 'email', width: 30 },
+      { header: 'Origem', key: 'source', width: 20 },
+      { header: 'Estado', key: 'status', width: 25 },
+      { header: 'Prioridade', key: 'priority', width: 14 },
+      { header: 'Interesse', key: 'interest_summary', width: 36 },
+      { header: 'Próximo passo', key: 'next_step', width: 32 },
+      { header: 'Tipo', key: 'record_type', width: 14 },
+      { header: 'Cadastrado em', key: 'created_at', width: 20 },
+    ]
     sheet.columns = columns
-    const rows = isLeadTab
-      ? filteredLeads.map(lead => {
-          const client = lead.client_id ? clientById.get(lead.client_id) : undefined
-          return {
-            full_name: client?.full_name ?? 'Lead sem cliente',
-            email: client?.email ?? '',
-            phone: client?.phone ?? '',
-            source: lead.source ?? '',
-            status: statusLabel(lead.status),
-            priority: priorityLabel(lead.priority),
-            interest_summary: lead.interest_summary ?? '',
-            next_step: lead.next_step ?? '',
-            received_at: lead.received_at ? new Date(lead.received_at) : '',
-          }
-        })
-      : filteredClients.map(client => ({
-          full_name: client.full_name,
-          email: client.email ?? '',
-          phone: client.phone ?? '',
-          source: client.source ?? '',
-          notes: client.notes ?? '',
-          do_not_contact: client.do_not_contact ? 'Sim' : 'Não',
-          created_at: client.created_at ? new Date(client.created_at) : '',
-        }))
-
+    const rows = filteredRecords.map(record => ({
+      full_name: record.full_name,
+      phone: record.phone ?? '',
+      email: record.email ?? '',
+      source: record.source ?? '',
+      status: record.lead ? statusLabel(record.status) : 'Cliente sem lead',
+      priority: record.lead ? priorityLabel(record.priority) : '',
+      interest_summary: record.interest_summary ?? '',
+      next_step: record.next_step ?? '',
+      record_type: record.recordType === 'lead' ? 'Lead' : 'Cliente',
+      created_at: record.created_at ? new Date(record.created_at) : '',
+    }))
     if (!templateOnly) sheet.addRows(rows)
     sheet.getRow(1).height = 26
     sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
     sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183A32' } }
     sheet.getRow(1).alignment = { vertical: 'middle' }
     sheet.views = [{ state: 'frozen', ySplit: 1, xSplit: 1 }]
-    sheet.autoFilter = { from: 'A1', to: `${String.fromCharCode(64 + columns.length)}1` }
+    sheet.autoFilter = { from: 'A1', to: 'J1' }
     if (!templateOnly && rows.length > 0) {
       sheet.eachRow((row, rowNumber) => {
         if (rowNumber > 1) row.alignment = { vertical: 'middle', wrapText: true }
@@ -620,7 +633,7 @@ function App() {
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `leades-${isLeadTab ? 'leads' : 'clientes'}-${templateOnly ? 'modelo' : currentFileDate()}.xlsx`
+    anchor.download = `leades-clientes-leads-${templateOnly ? 'modelo' : currentFileDate()}.xlsx`
     anchor.click()
     URL.revokeObjectURL(url)
     setNotice(templateOnly ? 'Modelo Excel criado.' : `Planilha exportada com ${rows.length} linha(s).`)
@@ -874,11 +887,7 @@ function App() {
     setNotice(`Importação concluída: ${createdClients} clientes novos, ${updatedClients} atualizados, ${createdLeads} leads novos, ${updatedLeads} leads atualizados, ${skipped} ignorados e ${errors} erro(s).`)
   }
 
-  const activeClients = clients.length
-  const activeLeads = leads.filter(lead => !['convertido', 'perdido', 'arquivado'].includes(lead.status)).length
-  const pendingLeads = leads.filter(lead => ['novo', 'aceite_pendente'].includes(lead.status)).length
-  const overdueLeads = leads.filter(lead => lead.first_contact_due_at && !lead.first_contact_at && new Date(lead.first_contact_due_at).getTime() < Date.now()).length
-  const sourceOptions = Array.from(new Set(clients.map(client => client.source).filter((source): source is string => Boolean(source)))).sort()
+  const sourceOptions = Array.from(new Set([...clients.map(client => client.source), ...leads.map(lead => lead.source)].filter((source): source is string => Boolean(source)))).sort()
 
   if (!isSupabaseConfigured) {
     return (
@@ -939,14 +948,11 @@ function App() {
       <aside className="sidebar">
         <div className="brand-lockup"><span className="brand-icon">L</span><span>LEADES</span></div>
         <div className="sidebar-caption">GESTÃO COMERCIAL</div>
-        <button className={activeTab === 'leads' && !showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => { setShowGreetingSettings(false); setActiveTab('leads'); setSearch('') }}>
-          <span className="side-symbol">◈</span> Leads <b>{leads.length}</b>
+        <button className={!showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => setShowGreetingSettings(false)} title="Clientes e Leads" aria-label="Clientes e Leads">
+          <span className="side-symbol">▦</span><span className="side-link-label">Planilha</span>
         </button>
-        <button className={activeTab === 'clients' && !showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => { setShowGreetingSettings(false); setActiveTab('clients'); setSearch('') }}>
-          <span className="side-symbol">▦</span> Clientes <b>{clients.length}</b>
-        </button>
-        <button className={showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => setShowGreetingSettings(true)}>
-          <span className="side-symbol">✉</span> Saudações WhatsApp
+        <button className={showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => setShowGreetingSettings(true)} title="Saudações WhatsApp" aria-label="Saudações WhatsApp">
+          <span className="side-symbol">✉</span><span className="side-link-label">WhatsApp</span>
         </button>
         <div className="sidebar-note">
           <span className="note-icon">↗</span>
@@ -967,12 +973,12 @@ function App() {
         <header className="topbar">
           <div>
             <p className="eyebrow">PAINEL DE GESTÃO</p>
-            <h1>{showGreetingSettings ? 'Saudações WhatsApp' : activeTab === 'leads' ? 'Leads' : 'Clientes'}</h1>
-            <p className="topbar-subtitle">{showGreetingSettings ? 'Personalize as mensagens de primeiro contato.' : 'Sua carteira comercial em formato de planilha.'}</p>
+            <h1>{showGreetingSettings ? 'Saudações WhatsApp' : 'Clientes e Leads'}</h1>
+            <p className="topbar-subtitle">{showGreetingSettings ? 'Personalize as mensagens de primeiro contato.' : 'Todos os registros em uma única planilha.'}</p>
           </div>
           <div className="topbar-actions">
             <span className="connection-pill"><i /> Supabase conectado</span>
-            {!showGreetingSettings && <button className="button primary" onClick={openNewModal}>＋ {activeTab === 'leads' ? 'Novo lead' : 'Novo cliente'}</button>}
+            {!showGreetingSettings && <button className="button primary" onClick={openNewModal}>＋ Novo cadastro</button>}
           </div>
         </header>
 
@@ -981,44 +987,21 @@ function App() {
             <WhatsAppTemplates templates={greetingTemplates} onSave={saveGreetingTemplate} />
           ) : (
             <>
-          <section className="metrics-grid">
-            <article className="metric-card">
-              <div className="metric-icon green">▦</div>
-              <div><span>Clientes ativos</span><strong>{activeClients}</strong><small>Cadastros na carteira</small></div>
-            </article>
-            <article className="metric-card">
-              <div className="metric-icon blue">◈</div>
-              <div><span>Leads em andamento</span><strong>{activeLeads}</strong><small>Oportunidades não encerradas</small></div>
-            </article>
-            <article className="metric-card">
-              <div className="metric-icon amber">◷</div>
-              <div><span>Novos leads</span><strong>{pendingLeads}</strong><small>Aguardando primeiro avanço</small></div>
-            </article>
-            <article className="metric-card">
-              <div className="metric-icon red">!</div>
-              <div><span>Retornos atrasados</span><strong>{overdueLeads}</strong><small>Primeiro contato vencido</small></div>
-            </article>
-          </section>
-
           <section className="sheet-panel">
             <div className="sheet-heading">
               <div>
                 <div className="section-kicker">BASE OPERACIONAL</div>
-                <h2>{activeTab === 'leads' ? 'Planilha de leads' : 'Planilha de clientes'}</h2>
-                <p>{activeTab === 'leads' ? 'Edite a etapa, prioridade e próximo passo direto nas células.' : 'Edite dados de contato e origem sem abrir outra tela.'}</p>
+                <h2>Planilha de clientes e leads</h2>
+                <p>Edite os dados diretamente nas células. A cor de cada linha acompanha o estado do registro.</p>
               </div>
               <div className="sheet-tools">
                 <label className="file-button">
                   <span>⇧</span> Importar Excel
-                  <input
-                    type="file"
-                    accept=".xlsx"
-                    onChange={event => {
-                      const file = event.target.files?.[0]
-                      if (file) void previewImport(file)
-                      event.currentTarget.value = ''
-                    }}
-                  />
+                  <input type="file" accept=".xlsx" onChange={event => {
+                    const file = event.target.files?.[0]
+                    if (file) void previewImport(file)
+                    event.currentTarget.value = ''
+                  }} />
                 </label>
                 <button className="button secondary" onClick={() => void exportExcel(false)}>↓ Exportar Excel</button>
                 <button className="button ghost" onClick={() => void exportExcel(true)}>Modelo .xlsx</button>
@@ -1026,13 +1009,10 @@ function App() {
             </div>
 
             <div className="sheet-subbar">
-              <div className="sheet-tabs">
-                <button className={activeTab === 'leads' ? 'sheet-tab active' : 'sheet-tab'} onClick={() => { setActiveTab('leads'); setStageFilter('all'); setPriorityFilter('all') }}>
-                  Leads <span>{leads.length}</span>
-                </button>
-                <button className={activeTab === 'clients' ? 'sheet-tab active' : 'sheet-tab'} onClick={() => { setActiveTab('clients'); setSourceFilter('all') }}>
-                  Clientes <span>{clients.length}</span>
-                </button>
+              <div className="sheet-summary-counts">
+                <span>CLIENTES <b>{clients.length}</b></span>
+                <span>LEADS <b>{leads.length}</b></span>
+                <span>TOTAL <b>{combinedRecords.length}</b></span>
               </div>
               <div className="sync-note">
                 <span className={loadingData ? 'sync-dot busy' : 'sync-dot'} />
@@ -1047,24 +1027,37 @@ function App() {
                 <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar nome, e-mail, telefone…" aria-label="Buscar na planilha" />
                 {search && <button onClick={() => setSearch('')} title="Limpar busca">×</button>}
               </div>
-              {activeTab === 'leads' ? (
-                <>
-                  <select value={stageFilter} onChange={event => setStageFilter(event.target.value)} aria-label="Filtrar por etapa">
-                    <option value="all">Todas as etapas</option>
-                    {STATUS_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                  </select>
-                  <select value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)} aria-label="Filtrar por prioridade">
-                    <option value="all">Todas as prioridades</option>
-                    {PRIORITY_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                  </select>
-                </>
-              ) : (
-                <select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)} aria-label="Filtrar por origem">
-                  <option value="all">Todas as origens</option>
-                  {sourceOptions.map(source => <option key={source} value={source}>{source}</option>)}
-                </select>
-              )}
-              <div className="result-count"><strong>{visibleCount}</strong> registro(s)</div>
+              <select value={stageFilter} onChange={event => setStageFilter(event.target.value)} aria-label="Filtrar por estado">
+                <option value="all">Todos os estados</option>
+                <option value="sem_lead">Cliente sem lead</option>
+                {STATUS_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <select value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)} aria-label="Filtrar por prioridade">
+                <option value="all">Todas as prioridades</option>
+                {PRIORITY_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)} aria-label="Filtrar por origem">
+                <option value="all">Todas as origens</option>
+                {sourceOptions.map(source => <option key={source} value={source}>{source}</option>)}
+              </select>
+              <select value={recordTypeFilter} onChange={event => setRecordTypeFilter(event.target.value)} aria-label="Filtrar tipo de registro">
+                <option value="all">Clientes e leads</option>
+                <option value="cliente">Somente clientes</option>
+                <option value="lead">Somente leads</option>
+              </select>
+              <select value={sortField} onChange={event => setSortField(event.target.value as typeof sortField)} aria-label="Ordenar por">
+                <option value="full_name">Ordenar: nome</option>
+                <option value="phone">Ordenar: telefone</option>
+                <option value="source">Ordenar: origem</option>
+                <option value="status">Ordenar: estado</option>
+                <option value="priority">Ordenar: prioridade</option>
+                <option value="created_at">Ordenar: cadastro</option>
+                <option value="recordType">Ordenar: tipo</option>
+              </select>
+              <button className="sort-direction" type="button" onClick={() => setSortDirection(current => current === 'asc' ? 'desc' : 'asc')} aria-label={sortDirection === 'asc' ? 'Mudar para ordem descendente' : 'Mudar para ordem ascendente'} title={sortDirection === 'asc' ? 'Ordem ascendente' : 'Ordem descendente'}>
+                {sortDirection === 'asc' ? '↑ A–Z' : '↓ Z–A'}
+              </button>
+              <div className="result-count"><strong>{filteredRecords.length}</strong> de {combinedRecords.length} registros</div>
             </div>
 
             {notice && <div className="notice-bar" role="status"><span>✓</span>{notice}<button onClick={() => setNotice('')} aria-label="Fechar aviso">×</button></div>}
@@ -1072,84 +1065,59 @@ function App() {
             <div className="table-viewport">
               {loadingData ? (
                 <div className="table-empty"><div className="loader small" />Carregando sua carteira…</div>
-              ) : activeTab === 'leads' ? (
-                <table className="data-grid">
-                  <thead>
-                    <tr>
-                      <th className="row-index">#</th>
-                      <th>Cliente</th>
-                      <th>Telefone</th>
-                      <th>E-mail</th>
-                      <th>Etapa CRM</th>
-                      <th>Prioridade</th>
-                      <th>Interesse</th>
-                      <th>Próximo passo</th>
-                      <th>Recebido</th>
-                      <th>Retorno</th>
-                      <th>WhatsApp</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredLeads.map((lead, index) => {
-                      const client = lead.client_id ? clientById.get(lead.client_id) : undefined
-                      return (
-                        <tr key={lead.id}>
-                          <td className="row-index">{index + 1}</td>
-                          <td className="name-cell">
-                            {client ? (
-                              <TextCell value={client.full_name} onSave={value => saveClient(client.id, { full_name: value })} />
-                            ) : <span className="missing-client">Lead sem cliente vinculado</span>}
-                          </td>
-                          <td>{client ? <TextCell value={client.phone} type="tel" onSave={value => saveClient(client.id, { phone: value || null })} /> : '—'}</td>
-                          <td>{client ? <TextCell value={client.email} type="email" onSave={value => saveClient(client.id, { email: value || null })} /> : '—'}</td>
-                          <td><SelectCell value={lead.status} options={STATUS_OPTIONS} onSave={value => saveLead(lead.id, { status: value })} className="stage-select" /></td>
-                          <td><SelectCell value={lead.priority} options={PRIORITY_OPTIONS} onSave={value => saveLead(lead.id, { priority: value })} className={`priority-select priority-${lead.priority}`} /></td>
-                          <td><TextCell value={lead.interest_summary} placeholder="Adicionar interesse" onSave={value => saveLead(lead.id, { interest_summary: value || null })} /></td>
-                          <td><TextCell value={lead.next_step} placeholder="Definir próximo passo" onSave={value => saveLead(lead.id, { next_step: value || null })} /></td>
-                          <td className="date-cell">{formatDate(lead.received_at)}</td>
-                          <td className="date-cell">{formatDate(lead.first_contact_due_at)}</td>
-                          <td><button type="button" className="whatsapp-row-button" onClick={() => client && openWhatsApp(client, lead.interest_summary)} disabled={!client || !client.phone || client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button></td>
-                        </tr>
-                      )
-                    })}
-                    {filteredLeads.length === 0 && <tr><td colSpan={11}><div className="empty-state"><strong>Nenhum lead encontrado</strong><span>Altere os filtros ou cadastre um novo lead.</span></div></td></tr>}
-                  </tbody>
-                </table>
               ) : (
-                <table className="data-grid">
+                <table className="data-grid combined-grid">
                   <thead>
                     <tr>
                       <th className="row-index">#</th>
-                      <th>Nome completo</th>
+                      <th>Cliente / Lead</th>
                       <th>Telefone</th>
                       <th>E-mail</th>
                       <th>Origem</th>
-                      <th>Lead vinculado</th>
-                      <th>Observações</th>
-                      <th>Não contatar</th>
+                      <th>Estado</th>
+                      <th>Prioridade</th>
+                      <th>Interesse</th>
+                      <th>Próximo passo</th>
                       <th>Cadastrado</th>
                       <th>WhatsApp</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredClients.map((client, index) => {
-                      const linkedLead = latestLeadByClient.get(client.id)
-                      return (
-                        <tr key={client.id}>
-                          <td className="row-index">{index + 1}</td>
-                          <td className="name-cell"><TextCell value={client.full_name} onSave={value => saveClient(client.id, { full_name: value })} /></td>
-                          <td><TextCell value={client.phone} type="tel" onSave={value => saveClient(client.id, { phone: value || null })} /></td>
-                          <td><TextCell value={client.email} type="email" onSave={value => saveClient(client.id, { email: value || null })} /></td>
-                          <td><TextCell value={client.source} onSave={value => saveClient(client.id, { source: value || null })} /></td>
-                          <td>{linkedLead ? <span className={`stage-badge stage-${linkedLead.status}`}>{statusLabel(linkedLead.status)}</span> : <span className="muted-cell">Sem lead</span>}</td>
-                          <td><TextCell value={client.notes} placeholder="Adicionar observação" onSave={value => saveClient(client.id, { notes: value || null })} /></td>
-                          <td><ToggleCell checked={client.do_not_contact} onSave={value => saveClient(client.id, { do_not_contact: value })} /></td>
-                          <td className="date-cell">{formatDate(client.created_at)}</td>
-                          <td><button type="button" className="whatsapp-row-button" onClick={() => openWhatsApp(client, linkedLead?.interest_summary)} disabled={!client.phone || client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button></td>
-                        </tr>
-                      )
-                    })}
-                    {filteredClients.length === 0 && <tr><td colSpan={10}><div className="empty-state"><strong>Nenhum cliente encontrado</strong><span>Altere a busca ou cadastre um novo cliente.</span></div></td></tr>}
+                    {filteredRecords.map((record, index) => (
+                      <tr key={record.id} className={`record-row status-${record.status}`}>
+                        <td className="row-index">{index + 1}</td>
+                        <td className="name-cell">
+                          {record.client
+                            ? <TextCell value={record.client.full_name} onSave={value => saveClient(record.client!.id, { full_name: value })} />
+                            : <span className="missing-client">LEAD SEM CLIENTE VINCULADO</span>}
+                        </td>
+                        <td>{record.client ? <TextCell value={record.client.phone} type="tel" onSave={value => saveClient(record.client!.id, { phone: value || null })} /> : '—'}</td>
+                        <td>{record.client ? <TextCell value={record.client.email} type="email" onSave={value => saveClient(record.client!.id, { email: value || null })} /> : '—'}</td>
+                        <td>{record.client ? <TextCell value={record.client.source} onSave={value => saveClient(record.client!.id, { source: value || null })} /> : record.source ?? '—'}</td>
+                        <td>{record.lead
+                          ? <SelectCell value={record.lead.status} options={STATUS_OPTIONS} onSave={value => saveLead(record.lead!.id, { status: value })} className="stage-select" />
+                          : <span className="stage-badge stage-sem-lead">CLIENTE</span>}
+                        </td>
+                        <td>{record.lead
+                          ? <SelectCell value={record.lead.priority} options={PRIORITY_OPTIONS} onSave={value => saveLead(record.lead!.id, { priority: value })} className={`priority-select priority-${record.lead.priority}`} />
+                          : <span className="muted-cell">—</span>}
+                        </td>
+                        <td>{record.lead
+                          ? <TextCell value={record.lead.interest_summary} placeholder="Adicionar interesse" onSave={value => saveLead(record.lead!.id, { interest_summary: value || null })} />
+                          : <span className="muted-cell">—</span>}
+                        </td>
+                        <td>{record.lead
+                          ? <TextCell value={record.lead.next_step} placeholder="Definir próximo passo" onSave={value => saveLead(record.lead!.id, { next_step: value || null })} />
+                          : <span className="muted-cell">—</span>}
+                        </td>
+                        <td className="date-cell">{formatDate(record.created_at)}</td>
+                        <td>{record.client
+                          ? <button type="button" className="whatsapp-row-button" onClick={() => openWhatsApp(record.client!, record.lead?.interest_summary)} disabled={!record.client.phone || record.client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button>
+                          : <span className="muted-cell">—</span>}
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredRecords.length === 0 && <tr><td colSpan={11}><div className="empty-state"><strong>Nenhum registro encontrado</strong><span>Altere os filtros ou cadastre um novo cliente/lead.</span></div></td></tr>}
                   </tbody>
                 </table>
               )}
@@ -1157,7 +1125,7 @@ function App() {
 
             <div className="sheet-footer">
               <span><i className="saved-indicator" /> Alterações salvas diretamente no banco</span>
-              <span>Exibindo {visibleCount} de {activeTab === 'leads' ? leads.length : clients.length} registros</span>
+              <span>Exibindo {filteredRecords.length} de {combinedRecords.length} registros</span>
             </div>
           </section>
 
