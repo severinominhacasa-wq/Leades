@@ -266,6 +266,7 @@ function App() {
   const [newPhone, setNewPhone] = useState('')
   const [newSource, setNewSource] = useState('manual')
   const [newNotes, setNewNotes] = useState('')
+  const [newFollowUpDate, setNewFollowUpDate] = useState('')
   const [savingNew, setSavingNew] = useState(false)
   const [importBusy, setImportBusy] = useState(false)
   const [importPreview, setImportPreview] = useState<ImportCandidate[] | null>(null)
@@ -438,6 +439,7 @@ function App() {
     setNewPhone('')
     setNewSource('manual')
     setNewNotes('')
+    setNewFollowUpDate('')
     setShowNewModal(true)
   }
 
@@ -486,6 +488,7 @@ function App() {
         status: 'novo',
         priority: 'normal',
         received_at: new Date().toISOString(),
+        first_contact_due_at: newFollowUpDate ? new Date(newFollowUpDate + 'T12:00:00').toISOString() : null,
       })
       if (leadError) {
         setNotice('Cliente cadastrado, mas não foi possível criar o lead: ' + leadError.message)
@@ -1082,6 +1085,7 @@ function App() {
                       <th>Interesse</th>
                       <th>Próximo passo</th>
                       <th>Recebido</th>
+                      <th>Retorno</th>
                       <th>WhatsApp</th>
                     </tr>
                   </thead>
@@ -1103,11 +1107,12 @@ function App() {
                           <td><TextCell value={lead.interest_summary} placeholder="Adicionar interesse" onSave={value => saveLead(lead.id, { interest_summary: value || null })} /></td>
                           <td><TextCell value={lead.next_step} placeholder="Definir próximo passo" onSave={value => saveLead(lead.id, { next_step: value || null })} /></td>
                           <td className="date-cell">{formatDate(lead.received_at)}</td>
+                          <td className="date-cell">{formatDate(lead.first_contact_due_at)}</td>
                           <td><button type="button" className="whatsapp-row-button" onClick={() => client && openWhatsApp(client, lead.interest_summary)} disabled={!client || !client.phone || client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button></td>
                         </tr>
                       )
                     })}
-                    {filteredLeads.length === 0 && <tr><td colSpan={10}><div className="empty-state"><strong>Nenhum lead encontrado</strong><span>Altere os filtros ou cadastre um novo lead.</span></div></td></tr>}
+                    {filteredLeads.length === 0 && <tr><td colSpan={11}><div className="empty-state"><strong>Nenhum lead encontrado</strong><span>Altere os filtros ou cadastre um novo lead.</span></div></td></tr>}
                   </tbody>
                 </table>
               ) : (
@@ -1188,6 +1193,9 @@ function App() {
               </select>
             </label>
             <label>Observações iniciais<textarea rows={3} value={newNotes} onChange={event => setNewNotes(event.target.value)} placeholder="Anotações sobre o contato…" /></label>
+            {createAsLead && <label>Data do próximo contato
+              <input type="date" value={newFollowUpDate} onChange={event => setNewFollowUpDate(event.target.value)} />
+            </label>}
             <label className="checkbox-line"><input type="checkbox" checked={createAsLead} onChange={event => setCreateAsLead(event.target.checked)} /><span>Também criar uma oportunidade na aba Leads</span></label>
             <p className="modal-note">O cadastro não autoriza mensagens automáticas. Os consentimentos permanecem desativados até serem registrados.</p>
             <div className="modal-actions">
