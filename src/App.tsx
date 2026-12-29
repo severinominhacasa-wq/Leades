@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import ExcelJS from '@andreeewill/exceljs'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
@@ -38,6 +38,38 @@ type Lead = {
 }
 
 type ImportKind = 'new' | 'update' | 'conflict'
+
+type SheetColumnKey = 'index' | 'name' | 'whatsapp' | 'phone' | 'email' | 'source' | 'status' | 'priority' | 'interest' | 'nextStep' | 'date'
+
+const DEFAULT_COLUMN_WIDTHS: Record<SheetColumnKey, number> = {
+  index: 44,
+  name: 215,
+  whatsapp: 112,
+  phone: 145,
+  email: 215,
+  source: 145,
+  status: 185,
+  priority: 120,
+  interest: 230,
+  nextStep: 220,
+  date: 120,
+}
+
+const MIN_COLUMN_WIDTHS: Record<SheetColumnKey, number> = {
+  index: 42,
+  name: 130,
+  whatsapp: 85,
+  phone: 105,
+  email: 120,
+  source: 90,
+  status: 135,
+  priority: 90,
+  interest: 130,
+  nextStep: 130,
+  date: 95,
+}
+
+const COLUMN_WIDTHS_STORAGE_KEY = 'leades-sheet-column-widths-v1'
 
 type ImportCandidate = {
   rowNumber: number
@@ -252,6 +284,57 @@ function App() {
   const [importFileName, setImportFileName] = useState('')
   const [showGreetingSettings, setShowGreetingSettings] = useState(false)
   const [greetingTemplates, setGreetingTemplates] = useState<GreetingTemplate[]>([])
+  const [columnWidths, setColumnWidths] = useState<Record<SheetColumnKey, number>>(() => {
+    try {
+      const saved = localStorage.getItem(COLUMN_WIDTHS_STORAGE_KEY)
+      if (!saved) return DEFAULT_COLUMN_WIDTHS
+      const parsed = JSON.parse(saved) as Partial<Record<SheetColumnKey, number>>
+      return Object.fromEntries(Object.entries(DEFAULT_COLUMN_WIDTHS).map(([key, width]) => {
+        const candidate = parsed[key as SheetColumnKey]
+        const minimum = MIN_COLUMN_WIDTHS[key as SheetColumnKey]
+        return [key, typeof candidate === 'number' && Number.isFinite(candidate) ? Math.max(minimum, Math.min(520, candidate)) : width]
+      })) as Record<SheetColumnKey, number>
+    } catch {
+      return DEFAULT_COLUMN_WIDTHS
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLUMN_WIDTHS_STORAGE_KEY, JSON.stringify(columnWidths))
+    } catch {
+      // Column sizing remains available for this session when storage is unavailable.
+    }
+  }, [columnWidths])
+
+  function startColumnResize(event: ReactPointerEvent<HTMLSpanElement>, key: SheetColumnKey) {
+    event.preventDefault()
+    event.stopPropagation()
+    const handle = event.currentTarget
+    const pointerId = event.pointerId
+    const startX = event.clientX
+    const startWidth = columnWidths[key]
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return
+      const nextWidth = Math.max(MIN_COLUMN_WIDTHS[key], Math.min(520, Math.round(startWidth + moveEvent.clientX - startX)))
+      setColumnWidths(current => current[key] === nextWidth ? current : { ...current, [key]: nextWidth })
+    }
+    const cleanup = () => {
+      handle.removeEventListener('pointermove', onPointerMove)
+      handle.removeEventListener('pointerup', cleanup)
+      handle.removeEventListener('pointercancel', cleanup)
+    }
+
+    handle.setPointerCapture(pointerId)
+    handle.addEventListener('pointermove', onPointerMove)
+    handle.addEventListener('pointerup', cleanup, { once: true })
+    handle.addEventListener('pointercancel', cleanup, { once: true })
+  }
+
+  function resetColumnWidths() {
+    setColumnWidths(DEFAULT_COLUMN_WIDTHS)
+  }
 
   useEffect(() => {
     const client = supabase
@@ -992,7 +1075,7 @@ function App() {
               <div>
                 <div className="section-kicker">BASE OPERACIONAL</div>
                 <h2>Planilha de clientes e leads</h2>
-                <p>Edite os dados diretamente nas células. A cor de cada linha acompanha o estado do registro.</p>
+                <p>Edite os dados diretamente nas células. Arraste a borda dos títulos para ajustar a largura de cada coluna.</p>
               </div>
               <div className="sheet-tools">
                 <label className="file-button">
@@ -1005,6 +1088,7 @@ function App() {
                 </label>
                 <button className="button secondary" onClick={() => void exportExcel(false)}>↓ Exportar Excel</button>
                 <button className="button ghost" onClick={() => void exportExcel(true)}>Modelo .xlsx</button>
+                <button className="button ghost reset-columns" onClick={resetColumnWidths} title="Restaurar as larguras originais das colunas">↔ Redefinir colunas</button>
               </div>
             </div>
 
@@ -1067,20 +1151,32 @@ function App() {
                 <div className="table-empty"><div className="loader small" />Carregando sua carteira…</div>
               ) : (
                 <table className="data-grid combined-grid">
+                  <colgroup>
+                    <col style={{ width: columnWidths.index }} />
+                    <col style={{ width: columnWidths.name }} />
+                    <col style={{ width: columnWidths.whatsapp }} />
+                    <col style={{ width: columnWidths.phone }} />
+                    <col style={{ width: columnWidths.email }} />
+                    <col style={{ width: columnWidths.source }} />
+                    <col style={{ width: columnWidths.status }} />
+                    <col style={{ width: columnWidths.priority }} />
+                    <col style={{ width: columnWidths.interest }} />
+                    <col style={{ width: columnWidths.nextStep }} />
+                    <col style={{ width: columnWidths.date }} />
+                  </colgroup>
                   <thead>
                     <tr>
-                      <th className="row-index">#</th>
-                      <th>Cliente / Lead</th>
-                      <th>WhatsApp</th>
-                      <th>Telefone</th>
-                      <th>E-mail</th>
-                      <th>Origem</th>
-                      <th>Estado</th>
-                      <th>Prioridade</th>
-                      <th>Interesse</th>
-                      <th>Próximo passo</th>
-                      <th>Cadastrado</th>
-                      <th>WhatsApp</th>
+                      <th className="row-index resizable-header" style={{ width: columnWidths.index }}>#<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna de numeração" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'index')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.name }}>Cliente / Lead<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Cliente / Lead" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'name')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.whatsapp }}>WhatsApp<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna WhatsApp" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'whatsapp')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.phone }}>Telefone<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Telefone" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'phone')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.email }}>E-mail<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna E-mail" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'email')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.source }}>Origem<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Origem" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'source')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.status }}>Estado<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Estado" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'status')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.priority }}>Prioridade<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Prioridade" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'priority')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.interest }}>Interesse<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Interesse" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'interest')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.nextStep }}>Próximo passo<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Próximo passo" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'nextStep')} /></th>
+                      <th className="resizable-header" style={{ width: columnWidths.date }}>Cadastrado<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Cadastrado" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'date')} /></th>
                     </tr>
                   </thead>
                   <tbody>
