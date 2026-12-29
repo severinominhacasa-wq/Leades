@@ -919,3 +919,160 @@ body { background: var(--canvas); }
   .topbar-actions { flex-wrap: wrap; }
 }
 
+
+
+/* Responsive combined spreadsheet layout */
+.sidebar {
+  width: 72px;
+  padding: 12px 8px;
+  align-items: center;
+}
+.sidebar .brand-lockup {
+  justify-content: center;
+  padding: 0;
+  margin-bottom: 22px;
+}
+.sidebar .brand-lockup > span:last-child,
+.sidebar-caption,
+.sidebar-note,
+.sidebar .side-link-label,
+.sidebar .account-text {
+  display: none;
+}
+.sidebar .side-link {
+  justify-content: center;
+  width: 48px;
+  min-height: 44px;
+  margin: 4px 0;
+  padding: 8px;
+}
+.sidebar .side-symbol { width: auto; font-size: 21px; }
+.sidebar .side-link b { display: none; }
+.sidebar-bottom { justify-content: center; width: 100%; margin-top: auto; padding: 12px 0 0; }
+.sidebar-bottom .signout-button { margin: 0; }
+.workspace { width: calc(100% - 72px); margin-left: 72px; min-width: 0; }
+.topbar { min-height: 0; padding: 4px 16px; gap: 6px; }
+.topbar h1 { font-size: 14px; line-height: 1.05; }
+.topbar .eyebrow { font-size: 6px; line-height: 1.1; margin-bottom: 1px; }
+.topbar-subtitle { margin-top: 1px; font-size: 8px; line-height: 1.15; }
+.topbar-actions { gap: 5px; }
+.topbar .connection-pill { padding: 4px 6px; font-size: 8px; }
+.topbar .button { min-height: 25px; padding: 0 8px; font-size: 8px; }
+.page-content { max-width: none; padding: 8px 12px 12px; }
+.sheet-panel { border-radius: 10px; }
+.sheet-heading { padding: 9px 12px; gap: 10px; }
+.sheet-heading h2 { font-size: 13px; }
+.sheet-heading p { margin-top: 2px; font-size: 9px; }
+.sheet-tools { gap: 5px; }
+.sheet-tools .button, .sheet-tools .file-button { min-height: 27px; padding: 0 8px; font-size: 9px; }
+.sheet-subbar { min-height: 32px; padding: 0 12px; }
+.sheet-summary-counts { display: flex; flex-wrap: wrap; gap: 12px; color: #68788b; font-size: 9px; font-weight: 700; }
+.sheet-summary-counts span { white-space: nowrap; }
+.sheet-summary-counts b { margin-left: 3px; color: #172536; font-weight: 900; }
+.filters-row { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+.search-box { width: min(250px, 28%); min-height: 29px; }
+.filters-row > select, .sort-direction { min-height: 29px; max-width: 155px; padding-top: 0; padding-bottom: 0; font-size: 9px; }
+.sort-direction { padding: 0 9px; border: 1px solid #dfe7f0; border-radius: 7px; color: #26374a; background: #f7faff; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.result-count { margin-left: auto; font-size: 9px; }
+.table-viewport { max-height: calc(100vh - 235px); min-height: 330px; }
+.data-grid { min-width: 1320px; }
+.data-grid th { color: #111; font-weight: 800; text-transform: uppercase; }
+.data-grid td { color: #111; }
+.data-grid .name-cell { color: #111; font-weight: 800; }
+.sheet-input, .sheet-select { color: #111; font-weight: 700; text-transform: uppercase; }
+.stage-select { font-weight: 800; }
+.stage-sem-lead { color: #58677b; background: #e9edf2; }
+.sheet-footer { min-height: 30px; padding: 0 12px; font-size: 8px; }
+.data-grid tbody tr.status-novo td { background: #edf5ff; }
+.data-grid tbody tr.status-aceite_pendente td { background: #fff7df; }
+.data-grid tbody tr.status-em_analise td { background: #f3edff; }
+.data-grid tbody tr.status-primeiro_contato td { background: #e9f9fb; }
+.data-grid tbody tr.status-qualificacao td { background: #eef0ff; }
+.data-grid tbody tr.status-selecao_empreendimento td { background: #f1f9e8; }
+.data-grid tbody tr.status-apresentacao td { background: #e9f8f4; }
+.data-grid tbody tr.status-acompanhamento td { background: #fff2e5; }
+.data-grid tbody tr.status-visita td { background: #f4eeeb; }
+.data-grid tbody tr.status-negociacao td { background: #fff0f5; }
+.data-grid tbody tr.status-documentacao td { background: #edf2f5; }
+.data-grid tbody tr.status-convertido td { background: #eaf7ec; }
+.data-grid tbody tr.status-perdido td { background: #fff0ef; }
+.data-grid tbody tr.status-arquivado td,
+.data-grid tbody tr.status-sem_lead td { background: #f0f1f3; }
+.data-grid tbody tr:hover td { filter: brightness(.985); }
+.data-grid tbody tr.status-novo td:first-child { background: #e4efff; }
+.data-grid tbody tr.status-aceite_pendente td:first-child { background: #fff0c7; }
+.data-grid tbody tr.status-em_analise td:first-child { background: #e9e0ff; }
+.data-grid tbody tr.status-primeiro_contato td:first-child { background: #dff4f7; }
+.data-grid tbody tr.status-qualificacao td:first-child { background: #e1e5ff; }
+.data-grid tbody tr.status-selecao_empreendimento td:first-child { background: #e8f3d9; }
+.data-grid tbody tr.status-apresentacao td:first-child { background: #dcf2eb; }
+.data-grid tbody tr.status-acompanhamento td:first-child { background: #ffe8d2; }
+.data-grid tbody tr.status-visita td:first-child { background: #e9dfda; }
+.data-grid tbody tr.status-negociacao td:first-child { background: #ffe2ec; }
+.data-grid tbody tr.status-documentacao td:first-child { background: #e1e9ee; }
+.data-grid tbody tr.status-convertido td:first-child { background: #dff1e3; }
+.data-grid tbody tr.status-perdido td:first-child { background: #ffe1df; }
+.data-grid tbody tr.status-arquivado td:first-child,
+.data-grid tbody tr.status-sem_lead td:first-child { background: #e5e7eb; }
+@media (max-width: 1120px) {
+  .sidebar { width: 72px; }
+  .workspace { width: calc(100% - 72px); margin-left: 72px; }
+  .page-content { padding: 8px 10px 12px; }
+}
+@media (max-width: 760px) {
+  .app-layout { flex-direction: column; }
+  .sidebar {
+    position: relative;
+    inset: auto;
+    z-index: 5;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 7px;
+    width: 100%;
+    min-height: 0;
+    padding: 8px 10px;
+  }
+  .sidebar .brand-lockup { justify-content: flex-start; gap: 7px; margin: 0 6px 0 0; }
+  .sidebar .brand-lockup > span:last-child { display: inline; font-size: 11px; }
+  .sidebar .brand-icon { width: 29px; height: 29px; flex-basis: 29px; font-size: 15px; }
+  .sidebar .side-link { width: auto; min-height: 34px; margin: 0; padding: 6px 9px; gap: 6px; }
+  .sidebar .side-link-label { display: inline; color: #eef7f1; font-size: 9px; font-weight: 700; }
+  .sidebar .side-symbol { font-size: 15px; }
+  .sidebar-bottom { width: auto; margin: 0 0 0 auto; padding: 0; border: 0; }
+  .sidebar-bottom .account-avatar { width: 27px; height: 27px; font-size: 10px; }
+  .sidebar-bottom .signout-button { width: 25px; height: 25px; }
+  .workspace { width: 100%; margin: 0; }
+  .topbar { align-items: center; flex-direction: row; justify-content: space-between; padding: 5px 10px; }
+  .topbar h1 { font-size: 13px; }
+  .topbar-actions { width: auto; justify-content: flex-end; flex-wrap: wrap; }
+  .page-content { padding: 6px 6px 10px; }
+  .sheet-heading { align-items: flex-start; flex-direction: column; padding: 8px 9px; }
+  .sheet-tools { width: 100%; }
+  .sheet-tools .button, .sheet-tools .file-button { flex: 1 1 auto; min-width: 0; }
+  .sheet-subbar { align-items: flex-start; flex-direction: column; gap: 5px; padding: 6px 9px; }
+  .sheet-summary-counts { gap: 10px; font-size: 8px; }
+  .filters-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 7px; }
+  .search-box { grid-column: 1 / -1; width: 100%; }
+  .filters-row > select { width: 100%; max-width: none; min-width: 0; font-size: 9px; }
+  .sort-direction { width: 100%; }
+  .result-count { grid-column: 1 / -1; margin: 0; }
+  .table-viewport { max-height: 62vh; min-height: 300px; }
+  .data-grid { min-width: 1280px; }
+  .data-grid th { height: 35px; padding: 0 7px; font-size: 8px; }
+  .data-grid td { height: 43px; padding: 3px 5px; font-size: 9px; }
+  .sheet-footer { align-items: flex-start; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 9px; }
+  .notice-bar { margin: 7px 8px 0; }
+  .login-screen { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .sidebar { gap: 5px; padding: 7px; }
+  .sidebar .brand-lockup { margin-right: 2px; }
+  .sidebar .side-link { padding: 5px 7px; }
+  .sidebar .side-link-label { font-size: 8px; }
+  .topbar .connection-pill { display: none; }
+  .sheet-tools .button, .sheet-tools .file-button { font-size: 8px; }
+  .filters-row { grid-template-columns: 1fr 1fr; }
+}
