@@ -896,25 +896,26 @@ body { background: var(--canvas); }
   .greeting-template-card { padding: 15px; }
 }
 
-/* Compact dashboard heading: preserve actions while removing excess vertical space. */
+/* Extra-compact dashboard heading: another 50% reduction in visual scale. */
 .topbar {
   min-height: 0;
-  padding: 9px 24px 8px;
-  gap: 12px;
+  padding: 4px 18px;
+  gap: 6px;
 }
 .topbar .eyebrow {
-  margin-bottom: 2px;
-  font-size: 8px;
-  letter-spacing: .12em;
+  margin-bottom: 1px;
+  font-size: 6px;
+  line-height: 1.1;
+  letter-spacing: .1em;
 }
-.topbar h1 { font-size: 19px; line-height: 1.15; }
-.topbar-subtitle { margin-top: 2px; font-size: 10px; }
-.topbar-actions { gap: 8px; }
-.topbar .connection-pill { padding: 6px 8px; font-size: 9px; }
-.topbar .button { min-height: 32px; padding: 0 11px; font-size: 10px; }
+.topbar h1 { font-size: 14px; line-height: 1.05; }
+.topbar-subtitle { margin-top: 1px; font-size: 8px; line-height: 1.15; }
+.topbar-actions { gap: 5px; }
+.topbar .connection-pill { padding: 4px 6px; font-size: 8px; }
+.topbar .button { min-height: 25px; padding: 0 8px; font-size: 8px; }
 @media (max-width: 760px) {
-  .topbar { padding: 10px 15px; gap: 8px; }
-  .topbar h1 { font-size: 18px; }
+  .topbar { padding: 5px 10px; gap: 5px; }
+  .topbar h1 { font-size: 13px; }
   .topbar-actions { flex-wrap: wrap; }
 }
 
