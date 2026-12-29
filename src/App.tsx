@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import ExcelJS from 'exceljs'
+import ExcelJS from '@andreeewill/exceljs'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 type Client = {
@@ -569,9 +569,17 @@ function App() {
       setNotice('Selecione um arquivo .xlsx do Excel.')
       return
     }
+    if (file.size > 12 * 1024 * 1024) {
+      setNotice('O arquivo ultrapassa o limite de 12 MB. Divida a planilha em arquivos menores.')
+      return
+    }
     try {
       const workbook = new ExcelJS.Workbook()
-      await workbook.xlsx.load(await file.arrayBuffer())
+      await workbook.xlsx.load(await file.arrayBuffer(), {
+        maxCompressionRatio: 1000,
+        maxEntrySize: 20 * 1024 * 1024,
+        maxUncompressedSize: 100 * 1024 * 1024,
+      })
       const sheet = workbook.worksheets[0]
       if (!sheet || sheet.rowCount < 2) {
         setNotice('A primeira aba precisa ter cabeçalho na primeira linha e pelo menos um registro.')
