@@ -895,3 +895,26 @@ body { background: var(--canvas); }
   .sheet-heading { background: #fff; }
   .greeting-template-card { padding: 15px; }
 }
+
+/* Compact dashboard heading: preserve actions while removing excess vertical space. */
+.topbar {
+  min-height: 0;
+  padding: 9px 24px 8px;
+  gap: 12px;
+}
+.topbar .eyebrow {
+  margin-bottom: 2px;
+  font-size: 8px;
+  letter-spacing: .12em;
+}
+.topbar h1 { font-size: 19px; line-height: 1.15; }
+.topbar-subtitle { margin-top: 2px; font-size: 10px; }
+.topbar-actions { gap: 8px; }
+.topbar .connection-pill { padding: 6px 8px; font-size: 9px; }
+.topbar .button { min-height: 32px; padding: 0 11px; font-size: 10px; }
+@media (max-width: 760px) {
+  .topbar { padding: 10px 15px; gap: 8px; }
+  .topbar h1 { font-size: 18px; }
+  .topbar-actions { flex-wrap: wrap; }
+}
+
