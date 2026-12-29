@@ -15,7 +15,7 @@ export const DEFAULT_GREETING_TEMPLATES = [
 ] as const
 
 export function greetingSlotForPhone(phone: string | null | undefined): number | null {
-  const digits = (phone ?? '').replace(/\\D/g, '')
+  const digits = (phone ?? '').replace(/\D/g, '')
   if (!digits) return null
   const last = Number(digits.slice(-1))
   if (last === 0 || last === 5) return 1
@@ -32,17 +32,22 @@ export function buildWhatsAppUrl(
   development: string | null | undefined,
   templates: GreetingTemplate[],
 ): string | null {
-  const rawDigits = (phone ?? '').replace(/\\D/g, '')
-  if (![10, 11, 12, 13].includes(rawDigits.length)) return null
-  const number = rawDigits.startsWith('55') ? rawDigits : `55${rawDigits}`
+  const rawDigits = (phone ?? '').replace(/\D/g, '')
+  const number = rawDigits.length === 10 || rawDigits.length === 11
+    ? '55' + rawDigits
+    : rawDigits.startsWith('55') && (rawDigits.length === 12 || rawDigits.length === 13)
+      ? rawDigits
+      : null
+  if (!number) return null
+
   const slot = greetingSlotForPhone(rawDigits)
   const template = templates.find(item => item.slot === slot && item.is_active)
   if (!template) return null
 
-  const firstName = (fullName ?? '').trim().split(/\\s+/)[0]
+  const firstName = (fullName ?? '').trim().split(/\s+/)[0]
   const greeting = firstName
     ? template.body.replaceAll('{nome}', firstName)
-    : template.body.replace(/Olá, \\{nome\\}!/gi, 'Olá!').replace(/Oi, \\{nome\\}!/gi, 'Oi!')
+    : template.body.replace(/Olá, \{nome\}!/gi, 'Olá!').replace(/Oi, \{nome\}!/gi, 'Oi!')
   const message = greeting.replaceAll('{empreendimento}', (development ?? '').trim() || 'empreendimento de seu interesse')
-  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`
+  return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message)
 }
