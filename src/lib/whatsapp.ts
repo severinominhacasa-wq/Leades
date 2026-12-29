@@ -8,10 +8,10 @@ export type GreetingTemplate = {
 
 export const DEFAULT_GREETING_TEMPLATES = [
   { slot: 1, body: 'Olá, {nome}! Tudo bem? Aqui é Severino, da equipe MRV. Vi seu interesse no empreendimento {empreendimento}. Gostaria de ajudar você com as opções de financiamento pela Caixa. Podemos conversar?', is_active: true },
-  { slot: 2, body: 'Olá, {nome}! Como vai? Sou Severino, consultor da MRV. Estou entrando em contato para ajudar você a encontrar as melhores condições para conquistar seu apartamento no {empreendimento}. Podemos conversar?', is_active: true },
-  { slot: 3, body: 'Oi, {nome}! Tudo bem? Aqui é Severino, da MRV. Vi que você demonstrou interesse no {empreendimento}. Posso ajudar você a entender como funciona o financiamento pela Caixa Econômica Federal.', is_active: true },
-  { slot: 4, body: 'Olá, {nome}! Seja bem-vindo(a)! Sou Severino, da equipe MRV. Gostaria de apresentar as oportunidades do {empreendimento} e ajudar você a dar o primeiro passo para conquistar seu apartamento.', is_active: true },
-  { slot: 5, body: 'Oi, {nome}! Tudo certo? Aqui é Severino, da MRV. Estou passando para saber se você ainda tem interesse em conhecer as condições de financiamento do {empreendimento}. Estou à disposição para ajudar!', is_active: true },
+  { slot: 2, body: 'Olá, {nome}! Como vai? Sou Severino, consultor da MRV. Estou entrando em contato para ajudar você a encontrar as melhores condições para conquistar seu apartamento no empreendimento {empreendimento}. Podemos conversar?', is_active: true },
+  { slot: 3, body: 'Oi, {nome}! Tudo bem? Aqui é Severino, da MRV. Vi que você demonstrou interesse no empreendimento {empreendimento}. Posso ajudar você a entender como funciona o financiamento pela Caixa Econômica Federal.', is_active: true },
+  { slot: 4, body: 'Olá, {nome}! Seja bem-vindo(a)! Sou Severino, da equipe MRV. Gostaria de apresentar as oportunidades do empreendimento {empreendimento} e ajudar você a dar o primeiro passo para conquistar seu apartamento.', is_active: true },
+  { slot: 5, body: 'Oi, {nome}! Tudo certo? Aqui é Severino, da MRV. Estou passando para saber se você ainda tem interesse em conhecer as condições de financiamento do empreendimento {empreendimento}. Estou à disposição para ajudar!', is_active: true },
 ] as const
 
 export function greetingSlotForPhone(phone: string | null | undefined): number | null {
@@ -48,6 +48,6 @@ export function buildWhatsAppUrl(
   const greeting = firstName
     ? template.body.replaceAll('{nome}', firstName)
     : template.body.replace(/Olá, \{nome\}!/gi, 'Olá!').replace(/Oi, \{nome\}!/gi, 'Oi!')
-  const message = greeting.replaceAll('{empreendimento}', (development ?? '').trim() || 'empreendimento de seu interesse')
+  const message = greeting.replaceAll('{empreendimento}', (development ?? '').trim() || 'de seu interesse')
   return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message)
 }
