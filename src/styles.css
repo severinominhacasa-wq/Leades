@@ -1200,3 +1200,6 @@ body { background: var(--canvas); }
   .sheet-input, .sheet-select { font-size: 10.5px; }
   .reset-columns { flex: 0 0 auto !important; }
 }
+
+/* Keep the row-number column adjustable too, while preserving a usable minimum. */
+.data-grid th.row-index, .data-grid td.row-index { min-width: 42px; max-width: none; }
