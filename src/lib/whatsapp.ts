@@ -47,7 +47,7 @@ export function buildWhatsAppUrl(
   const firstName = (fullName ?? '').trim().split(/\s+/)[0]
   const greeting = firstName
     ? template.body.replaceAll('{nome}', firstName)
-    : template.body.replace(/Olá, \{nome\}!/gi, 'Olá!').replace(/Oi, \{nome\}!/gi, 'Oi!')
+    : template.body.replaceAll('{nome}', '').replace(/\s+([,!.?])/g, '$1').replace(/\s{2,}/g, ' ').trim()
   const message = greeting.replaceAll('{empreendimento}', (development ?? '').trim() || 'de seu interesse')
   return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message)
 }
