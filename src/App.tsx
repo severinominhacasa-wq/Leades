@@ -3,6 +3,8 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import ExcelJS from '@andreeewill/exceljs'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import WhatsAppTemplates from './WhatsAppTemplates'
+import { buildWhatsAppUrl, DEFAULT_GREETING_TEMPLATES, type GreetingTemplate } from './lib/whatsapp'
 
 type Client = {
   id: string
@@ -268,6 +270,8 @@ function App() {
   const [importBusy, setImportBusy] = useState(false)
   const [importPreview, setImportPreview] = useState<ImportCandidate[] | null>(null)
   const [importFileName, setImportFileName] = useState('')
+  const [showGreetingSettings, setShowGreetingSettings] = useState(false)
+  const [greetingTemplates, setGreetingTemplates] = useState<GreetingTemplate[]>([])
 
   useEffect(() => {
     const client = supabase
@@ -316,7 +320,7 @@ function App() {
   async function loadData(showMessage = false) {
     if (!supabase || !session?.user.id) return
     setLoadingData(true)
-    const [clientResult, leadResult] = await Promise.all([
+    const [clientResult, leadResult, greetingResult] = await Promise.all([
       supabase
         .from('clients')
         .select('id,owner_id,full_name,email,phone,source,notes,do_not_contact,created_at,updated_at,deleted_at')
@@ -328,6 +332,10 @@ function App() {
         .select('id,owner_id,client_id,source,status,priority,interest_summary,next_step,received_at,first_contact_due_at,first_contact_at,mrv_status,created_at,updated_at')
         .order('created_at', { ascending: false })
         .limit(1000),
+      supabase
+        .from('whatsapp_greeting_templates')
+        .select('id,owner_id,slot,body,is_active')
+        .order('slot', { ascending: true }),
     ])
 
     if (clientResult.error || leadResult.error) {
@@ -336,6 +344,26 @@ function App() {
       setClients((clientResult.data ?? []) as Client[])
       setLeads((leadResult.data ?? []) as Lead[])
       setLastSync(new Date())
+      if (greetingResult.error) {
+        setNotice('Não foi possível carregar as saudações: ' + greetingResult.error.message)
+      } else {
+        let loaded = (greetingResult.data ?? []) as GreetingTemplate[]
+        const missing = DEFAULT_GREETING_TEMPLATES
+          .filter(template => !loaded.some(item => item.slot === template.slot))
+          .map(template => ({ ...template, owner_id: session.user.id }))
+        if (missing.length) {
+          const { error: seedError } = await supabase
+            .from('whatsapp_greeting_templates')
+            .upsert(missing, { onConflict: 'owner_id,slot', ignoreDuplicates: true })
+          if (seedError) setNotice('Não foi possível preparar as saudações: ' + seedError.message)
+          const refreshed = await supabase
+            .from('whatsapp_greeting_templates')
+            .select('id,owner_id,slot,body,is_active')
+            .order('slot', { ascending: true })
+          if (!refreshed.error) loaded = (refreshed.data ?? []) as GreetingTemplate[]
+        }
+        setGreetingTemplates(loaded)
+      }
       if (showMessage) setNotice('Dados atualizados com sucesso.')
     }
     setLoadingData(false)
@@ -347,6 +375,7 @@ function App() {
     } else {
       setClients([])
       setLeads([])
+      setGreetingTemplates([])
     }
     // loadData is intentionally invoked when the authenticated user changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -469,6 +498,36 @@ function App() {
     setSavingNew(false)
     setShowNewModal(false)
     await loadData()
+  }
+
+  async function saveGreetingTemplate(slot: number, body: string, isActive: boolean) {
+    if (!supabase || !session?.user.id) return false
+    const { data, error } = await supabase
+      .from('whatsapp_greeting_templates')
+      .update({ body: body.trim(), is_active: isActive, updated_at: new Date().toISOString() })
+      .eq('owner_id', session.user.id)
+      .eq('slot', slot)
+      .select('id,owner_id,slot,body,is_active')
+      .single()
+    if (error || !data) {
+      setNotice('Não foi possível salvar a saudação: ' + (error?.message ?? 'registro não encontrado'))
+      return false
+    }
+    setGreetingTemplates(current => current.map(item => item.slot === slot ? data as GreetingTemplate : item))
+    return true
+  }
+
+  function openWhatsApp(client: Client, development?: string | null) {
+    if (client.do_not_contact) {
+      setNotice('Este cliente está marcado como “Não contatar”.')
+      return
+    }
+    const url = buildWhatsAppUrl(client.phone, client.full_name, development, greetingTemplates)
+    if (!url) {
+      setNotice('Confira o telefone e se a saudação correspondente está ativa.')
+      return
+    }
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients])
@@ -877,11 +936,14 @@ function App() {
       <aside className="sidebar">
         <div className="brand-lockup"><span className="brand-icon">L</span><span>LEADES</span></div>
         <div className="sidebar-caption">GESTÃO COMERCIAL</div>
-        <button className={activeTab === 'leads' ? 'side-link active' : 'side-link'} onClick={() => { setActiveTab('leads'); setSearch('') }}>
+        <button className={activeTab === 'leads' && !showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => { setShowGreetingSettings(false); setActiveTab('leads'); setSearch('') }}>
           <span className="side-symbol">◈</span> Leads <b>{leads.length}</b>
         </button>
-        <button className={activeTab === 'clients' ? 'side-link active' : 'side-link'} onClick={() => { setActiveTab('clients'); setSearch('') }}>
+        <button className={activeTab === 'clients' && !showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => { setShowGreetingSettings(false); setActiveTab('clients'); setSearch('') }}>
           <span className="side-symbol">▦</span> Clientes <b>{clients.length}</b>
+        </button>
+        <button className={showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => setShowGreetingSettings(true)}>
+          <span className="side-symbol">✉</span> Saudações WhatsApp
         </button>
         <div className="sidebar-note">
           <span className="note-icon">↗</span>
@@ -902,16 +964,20 @@ function App() {
         <header className="topbar">
           <div>
             <p className="eyebrow">PAINEL DE GESTÃO</p>
-            <h1>{activeTab === 'leads' ? 'Leads' : 'Clientes'}</h1>
-            <p className="topbar-subtitle">Sua carteira comercial em formato de planilha.</p>
+            <h1>{showGreetingSettings ? 'Saudações WhatsApp' : activeTab === 'leads' ? 'Leads' : 'Clientes'}</h1>
+            <p className="topbar-subtitle">{showGreetingSettings ? 'Personalize as mensagens de primeiro contato.' : 'Sua carteira comercial em formato de planilha.'}</p>
           </div>
           <div className="topbar-actions">
             <span className="connection-pill"><i /> Supabase conectado</span>
-            <button className="button primary" onClick={openNewModal}>＋ {activeTab === 'leads' ? 'Novo lead' : 'Novo cliente'}</button>
+            {!showGreetingSettings && <button className="button primary" onClick={openNewModal}>＋ {activeTab === 'leads' ? 'Novo lead' : 'Novo cliente'}</button>}
           </div>
         </header>
 
         <div className="page-content">
+          {showGreetingSettings ? (
+            <WhatsAppTemplates templates={greetingTemplates} onSave={saveGreetingTemplate} />
+          ) : (
+            <>
           <section className="metrics-grid">
             <article className="metric-card">
               <div className="metric-icon green">▦</div>
@@ -1016,6 +1082,7 @@ function App() {
                       <th>Interesse</th>
                       <th>Próximo passo</th>
                       <th>Recebido</th>
+                      <th>WhatsApp</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1036,10 +1103,11 @@ function App() {
                           <td><TextCell value={lead.interest_summary} placeholder="Adicionar interesse" onSave={value => saveLead(lead.id, { interest_summary: value || null })} /></td>
                           <td><TextCell value={lead.next_step} placeholder="Definir próximo passo" onSave={value => saveLead(lead.id, { next_step: value || null })} /></td>
                           <td className="date-cell">{formatDate(lead.received_at)}</td>
+                          <td><button type="button" className="whatsapp-row-button" onClick={() => client && openWhatsApp(client, lead.interest_summary)} disabled={!client || !client.phone || client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button></td>
                         </tr>
                       )
                     })}
-                    {filteredLeads.length === 0 && <tr><td colSpan={9}><div className="empty-state"><strong>Nenhum lead encontrado</strong><span>Altere os filtros ou cadastre um novo lead.</span></div></td></tr>}
+                    {filteredLeads.length === 0 && <tr><td colSpan={10}><div className="empty-state"><strong>Nenhum lead encontrado</strong><span>Altere os filtros ou cadastre um novo lead.</span></div></td></tr>}
                   </tbody>
                 </table>
               ) : (
@@ -1055,6 +1123,7 @@ function App() {
                       <th>Observações</th>
                       <th>Não contatar</th>
                       <th>Cadastrado</th>
+                      <th>WhatsApp</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1071,10 +1140,11 @@ function App() {
                           <td><TextCell value={client.notes} placeholder="Adicionar observação" onSave={value => saveClient(client.id, { notes: value || null })} /></td>
                           <td><ToggleCell checked={client.do_not_contact} onSave={value => saveClient(client.id, { do_not_contact: value })} /></td>
                           <td className="date-cell">{formatDate(client.created_at)}</td>
+                          <td><button type="button" className="whatsapp-row-button" onClick={() => openWhatsApp(client, linkedLead?.interest_summary)} disabled={!client.phone || client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button></td>
                         </tr>
                       )
                     })}
-                    {filteredClients.length === 0 && <tr><td colSpan={9}><div className="empty-state"><strong>Nenhum cliente encontrado</strong><span>Altere a busca ou cadastre um novo cliente.</span></div></td></tr>}
+                    {filteredClients.length === 0 && <tr><td colSpan={10}><div className="empty-state"><strong>Nenhum cliente encontrado</strong><span>Altere a busca ou cadastre um novo cliente.</span></div></td></tr>}
                   </tbody>
                 </table>
               )}
@@ -1090,6 +1160,8 @@ function App() {
             <span>LEADES · Gestão de carteira</span>
             <span>Conectado ao Supabase CRM MRV · Acesso por usuário</span>
           </footer>
+            </>
+          )}
         </div>
       </section>
 
