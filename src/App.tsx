@@ -1055,7 +1055,7 @@ function App() {
                 <option value="recordType">Ordenar: tipo</option>
               </select>
               <button className="sort-direction" type="button" onClick={() => setSortDirection(current => current === 'asc' ? 'desc' : 'asc')} aria-label={sortDirection === 'asc' ? 'Mudar para ordem descendente' : 'Mudar para ordem ascendente'} title={sortDirection === 'asc' ? 'Ordem ascendente' : 'Ordem descendente'}>
-                {sortDirection === 'asc' ? '↑ A–Z' : '↓ Z–A'}
+                {sortDirection === 'asc' ? '↑ ASC' : '↓ DESC'}
               </button>
               <div className="result-count"><strong>{filteredRecords.length}</strong> de {combinedRecords.length} registros</div>
             </div>
