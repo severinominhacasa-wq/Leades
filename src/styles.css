@@ -621,3 +621,40 @@ input, select, textarea { color: var(--ink); }
   .greeting-template-actions { align-items: stretch; flex-direction: column; }
   .greeting-template-actions .button { width: 100%; }
 }
+
+
+/* WhatsApp greeting templates */
+.greeting-settings { display: flex; flex-direction: column; gap: 18px; max-width: 1050px; margin: 0 auto; }
+.greeting-settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; border: 1px solid #e4ece6; border-radius: 14px; background: linear-gradient(135deg, #fff 0%, #f5faf6 100%); }
+.greeting-settings-heading h2 { margin: 5px 0 7px; color: #203a2e; font-family: Manrope, sans-serif; font-size: 22px; letter-spacing: -.035em; }
+.greeting-settings-heading p:last-child { margin: 0; color: #7b8d82; font-size: 11px; line-height: 1.6; }
+.greeting-settings-icon { display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px; border-radius: 14px; color: #d5b875; background: #1d4939; font-size: 23px; }
+.greeting-rule { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 18px; padding: 13px 16px; border: 1px solid #e8e2d2; border-radius: 10px; color: #64766a; background: #fcfaf5; font-size: 11px; }
+.greeting-rule strong { color: #355b47; }
+.greeting-template-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.greeting-template-card { min-width: 0; padding: 17px; border: 1px solid #e4ebe6; border-radius: 12px; background: #fff; box-shadow: 0 5px 18px rgba(29,68,48,.035); }
+.greeting-template-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.greeting-slot { color: #9b7d40; font-size: 8px; font-weight: 800; letter-spacing: .13em; }
+.greeting-template-top h3 { margin: 5px 0 0; color: #294637; font-size: 12px; }
+.greeting-active-toggle { display: inline-flex; align-items: center; gap: 6px; color: #718278; font-size: 9px; white-space: nowrap; }
+.greeting-active-toggle input { accent-color: #347957; }
+.greeting-template-card textarea { display: block; width: 100%; min-height: 110px; padding: 11px; border: 1px solid #e1e9e3; border-radius: 8px; outline: none; color: #43594c; background: #fbfdfb; font: inherit; font-size: 11px; line-height: 1.65; resize: vertical; }
+.greeting-template-card textarea:focus { border-color: #83b39a; background: #fff; box-shadow: 0 0 0 3px rgba(52,132,88,.08); }
+.greeting-hint { margin: 8px 0 12px; color: #8b9990; font-size: 9px; line-height: 1.6; }
+.greeting-hint code { padding: 2px 4px; border-radius: 4px; color: #35654c; background: #eef5f0; }
+.greeting-template-actions { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.greeting-template-actions > span { min-width: 0; color: #86948b; font-size: 9px; line-height: 1.5; }
+.greeting-template-actions .button { flex: 0 0 auto; min-height: 33px; padding: 0 11px; font-size: 9px; }
+.greeting-privacy-note { margin: 0; color: #87958d; font-size: 10px; line-height: 1.6; }
+.whatsapp-row-button { min-height: 28px; padding: 5px 8px; border: 1px solid #d8eade; border-radius: 6px; color: #286b49; background: #eff8f1; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.whatsapp-row-button:hover:not(:disabled) { border-color: #b7d9c1; background: #e4f3e8; }
+.whatsapp-row-button:disabled { cursor: not-allowed; opacity: .42; }
+@media (max-width: 760px) {
+  .greeting-settings { gap: 12px; }
+  .greeting-settings-heading { padding: 17px; }
+  .greeting-settings-heading h2 { font-size: 18px; }
+  .greeting-template-list { grid-template-columns: 1fr; }
+  .greeting-rule { align-items: flex-start; flex-direction: column; }
+  .greeting-template-actions { align-items: stretch; flex-direction: column; }
+  .greeting-template-actions .button { width: 100%; }
+}
