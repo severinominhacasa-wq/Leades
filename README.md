@@ -15,7 +15,7 @@ Painel de gestão de leads e clientes em formato de planilha, ligado ao projeto 
 
 ## Desenvolvimento local
 
-1. Use Node.js 22.12 ou superior.
+1. Use Node.js 22.13 ou superior.
 2. Copie `.env.example` para `.env.local`.
 3. Execute `npm install`.
 4. Execute `npm run dev`.
@@ -37,7 +37,7 @@ A primeira aba do arquivo precisa ter cabeçalhos na primeira linha. Cabeçalhos
 
 A linha sem dados de lead cria/atualiza apenas o cliente. Se houver campos de lead, o painel atualiza o lead mais recente daquele cliente ou cria um novo quando não existir.
 
-A importação aceita até 500 linhas por arquivo. Células vazias não apagam valores existentes. Linhas ambíguas ou repetidas ficam marcadas e são ignoradas. Nenhum registro é apagado.
+A importação aceita até 500 linhas por arquivo e 12 MB por arquivo, com limites de descompressão do XLSX. Células vazias não apagam valores existentes. Linhas ambíguas, repetidas ou que só coincidem pelo nome ficam marcadas para revisão e são ignoradas até a confirmação. Nenhum registro é apagado.
 
 ## Segurança
 
