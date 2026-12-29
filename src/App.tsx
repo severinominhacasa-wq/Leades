@@ -658,14 +658,17 @@ function App() {
 
         const emailKey = normalize(emailValue)
         const phoneKey = onlyDigits(phoneValue)
-        const identity = emailKey ? `e:${emailKey}` : phoneKey.length >= 8 ? `p:${phoneKey}` : ''
-        const alreadySeen = identity ? seen.has(identity) : false
-        if (identity) seen.add(identity)
+        const nameKey = normalize(fullName)
+        const identity = emailKey ? `e:${emailKey}` : phoneKey.length >= 8 ? `p:${phoneKey}` : `n:${nameKey}`
+        const alreadySeen = seen.has(identity)
+        seen.add(identity)
 
         const emailMatch = emailKey ? clients.find(client => normalize(client.email ?? '') === emailKey) : undefined
         const phoneMatch = phoneKey.length >= 8 ? clients.find(client => onlyDigits(client.phone ?? '') === phoneKey) : undefined
+        const nameMatch = clients.find(client => normalize(client.full_name) === nameKey)
         const conflictMatch = emailMatch && phoneMatch && emailMatch.id !== phoneMatch.id
         const existing = emailMatch ?? phoneMatch
+        const nameOnlyConflict = !existing && Boolean(nameMatch)
         const foundLead = existing ? latestLeadByClient.get(existing.id) : undefined
         const mappedStatus = statusValue ? mapStatus(statusValue) : null
         const mappedPriority = priorityValue ? mapPriority(priorityValue) : null
@@ -678,6 +681,9 @@ function App() {
         } else if (alreadySeen) {
           kind = 'conflict'
           message = 'Esta identificação aparece mais de uma vez neste arquivo.'
+        } else if (nameOnlyConflict && nameMatch) {
+          kind = 'conflict'
+          message = `Já existe alguém chamado ${nameMatch.full_name}. Inclua e-mail ou telefone para confirmar a correspondência.`
         } else if (hasLeadData && statusValue && !mappedStatus) {
           message += ' Etapa não reconhecida; a etapa atual será mantida.'
         } else if (hasLeadData && priorityValue && !mappedPriority) {
