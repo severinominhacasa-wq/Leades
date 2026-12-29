@@ -270,27 +270,28 @@ function App() {
   const [importFileName, setImportFileName] = useState('')
 
   useEffect(() => {
-    if (!supabase) {
+    const client = supabase
+    if (!client) {
       setAuthLoading(false)
       return
     }
     let active = true
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const { data: authListener } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!active || event === 'INITIAL_SESSION') return
       setSession(nextSession)
     })
 
     const restoreSession = async () => {
       try {
-        const { data: { session: storedSession }, error } = await supabase.auth.getSession()
+        const { data: { session: storedSession }, error } = await client.auth.getSession()
         if (error) throw error
         if (!storedSession) {
           if (active) setSession(null)
           return
         }
-        const { data: { user }, error: userError } = await supabase.auth.getUser()
+        const { data: { user }, error: userError } = await client.auth.getUser()
         if (userError || !user) {
-          await supabase.auth.signOut()
+          await client.auth.signOut()
           if (active) setSession(null)
           return
         }
