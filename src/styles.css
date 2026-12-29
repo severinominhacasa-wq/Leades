@@ -1203,3 +1203,46 @@ body { background: var(--canvas); }
 
 /* Keep the row-number column adjustable too, while preserving a usable minimum. */
 .data-grid th.row-index, .data-grid td.row-index { min-width: 42px; max-width: none; }
+
+
+/* Cores mais visíveis por etapa: o fundo identifica cada linha sem perder contraste. */
+.data-grid.combined-grid tbody tr.status-novo > td { background-color: #dceaff !important; }
+.data-grid.combined-grid tbody tr.status-aceite_pendente > td { background-color: #fff0b8 !important; }
+.data-grid.combined-grid tbody tr.status-em_analise > td { background-color: #e8ddff !important; }
+.data-grid.combined-grid tbody tr.status-primeiro_contato > td { background-color: #d2f1f5 !important; }
+.data-grid.combined-grid tbody tr.status-qualificacao > td { background-color: #dfe3ff !important; }
+.data-grid.combined-grid tbody tr.status-selecao_empreendimento > td { background-color: #e3f1c8 !important; }
+.data-grid.combined-grid tbody tr.status-apresentacao > td { background-color: #d1eee2 !important; }
+.data-grid.combined-grid tbody tr.status-acompanhamento > td { background-color: #ffe3c5 !important; }
+.data-grid.combined-grid tbody tr.status-visita > td { background-color: #eadbd2 !important; }
+.data-grid.combined-grid tbody tr.status-negociacao > td { background-color: #ffdce9 !important; }
+.data-grid.combined-grid tbody tr.status-documentacao > td { background-color: #dce8f0 !important; }
+.data-grid.combined-grid tbody tr.status-convertido > td { background-color: #d2edd8 !important; }
+.data-grid.combined-grid tbody tr.status-perdido > td { background-color: #ffded9 !important; }
+.data-grid.combined-grid tbody tr.status-arquivado > td,
+.data-grid.combined-grid tbody tr.status-sem_lead > td { background-color: #e7e9ed !important; }
+
+.data-grid.combined-grid tbody tr.status-novo > td:first-child { background-color: #c8dcfa !important; }
+.data-grid.combined-grid tbody tr.status-aceite_pendente > td:first-child { background-color: #f7df91 !important; }
+.data-grid.combined-grid tbody tr.status-em_analise > td:first-child { background-color: #d7c8fa !important; }
+.data-grid.combined-grid tbody tr.status-primeiro_contato > td:first-child { background-color: #b8e4ea !important; }
+.data-grid.combined-grid tbody tr.status-qualificacao > td:first-child { background-color: #cbd2fa !important; }
+.data-grid.combined-grid tbody tr.status-selecao_empreendimento > td:first-child { background-color: #cfe3ad !important; }
+.data-grid.combined-grid tbody tr.status-apresentacao > td:first-child { background-color: #b9e1cf !important; }
+.data-grid.combined-grid tbody tr.status-acompanhamento > td:first-child { background-color: #f4d0a9 !important; }
+.data-grid.combined-grid tbody tr.status-visita > td:first-child { background-color: #d8c4b8 !important; }
+.data-grid.combined-grid tbody tr.status-negociacao > td:first-child { background-color: #f4c4d6 !important; }
+.data-grid.combined-grid tbody tr.status-documentacao > td:first-child { background-color: #c5d9e6 !important; }
+.data-grid.combined-grid tbody tr.status-convertido > td:first-child { background-color: #b9dfc3 !important; }
+.data-grid.combined-grid tbody tr.status-perdido > td:first-child { background-color: #f4c2bb !important; }
+.data-grid.combined-grid tbody tr.status-arquivado > td:first-child,
+.data-grid.combined-grid tbody tr.status-sem_lead > td:first-child { background-color: #d5d9df !important; }
+
+.data-grid.combined-grid tbody tr > td {
+  border-bottom-color: rgba(35, 48, 66, .13);
+  color: #111827;
+}
+.data-grid.combined-grid tbody tr:hover > td { filter: brightness(.965); }
+.data-grid.combined-grid tbody tr .name-cell {
+  border-left: 4px solid rgba(45, 68, 94, .24);
+}
