@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import type { FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import ExcelJS from '@andreeewill/exceljs'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
@@ -70,6 +70,35 @@ const MIN_COLUMN_WIDTHS: Record<SheetColumnKey, number> = {
 }
 
 const COLUMN_WIDTHS_STORAGE_KEY = 'leades-sheet-column-widths-v1'
+const COLUMN_ORDER_STORAGE_KEY = 'leades-sheet-column-order-v1'
+
+type MovableColumnKey = Exclude<SheetColumnKey, 'index'>
+
+const DEFAULT_COLUMN_ORDER: MovableColumnKey[] = ['name', 'whatsapp', 'phone', 'email', 'source', 'status', 'priority', 'interest', 'nextStep', 'date']
+
+const COLUMN_LABELS: Record<MovableColumnKey, string> = {
+  name: 'Cliente / Lead',
+  whatsapp: 'WhatsApp',
+  phone: 'Telefone',
+  email: 'E-mail',
+  source: 'Origem',
+  status: 'Estado',
+  priority: 'Prioridade',
+  interest: 'Interesse',
+  nextStep: 'Próximo passo',
+  date: 'Cadastrado',
+}
+
+// Ignora chaves desconhecidas ou repetidas e acrescenta colunas que ainda não estavam salvas.
+function loadColumnOrder(): MovableColumnKey[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(COLUMN_ORDER_STORAGE_KEY) ?? '[]')
+    const saved = Array.isArray(parsed) ? DEFAULT_COLUMN_ORDER.filter(key => parsed.includes(key)).sort((a, b) => parsed.indexOf(a) - parsed.indexOf(b)) : []
+    return [...saved, ...DEFAULT_COLUMN_ORDER.filter(key => !saved.includes(key))]
+  } catch {
+    return DEFAULT_COLUMN_ORDER
+  }
+}
 
 type ImportCandidate = {
   rowNumber: number
@@ -299,6 +328,67 @@ function App() {
     }
   })
 
+  const [columnOrder, setColumnOrder] = useState<MovableColumnKey[]>(loadColumnOrder)
+  const [draggedColumn, setDraggedColumn] = useState<MovableColumnKey | null>(null)
+  const [dropColumn, setDropColumn] = useState<MovableColumnKey | null>(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLUMN_ORDER_STORAGE_KEY, JSON.stringify(columnOrder))
+    } catch {
+      // A ordem continua valendo nesta sessão quando o armazenamento não está disponível.
+    }
+  }, [columnOrder])
+
+  function moveColumn(key: MovableColumnKey, target: MovableColumnKey) {
+    setColumnOrder(current => {
+      const from = current.indexOf(key)
+      const to = current.indexOf(target)
+      if (from < 0 || to < 0 || from === to) return current
+      const next = [...current]
+      next.splice(from, 1)
+      next.splice(to, 0, key)
+      return next
+    })
+  }
+
+  function startColumnDrag(event: ReactPointerEvent<HTMLButtonElement>, key: MovableColumnKey) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const handle = event.currentTarget
+    const pointerId = event.pointerId
+    let target: MovableColumnKey | null = null
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return
+      const header = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest<HTMLElement>('th[data-column]')
+      target = (header?.dataset.column as MovableColumnKey | undefined) ?? null
+      setDropColumn(target)
+    }
+    const finish = (endEvent: PointerEvent) => {
+      if (endEvent.pointerId !== pointerId) return
+      handle.removeEventListener('pointermove', onPointerMove)
+      handle.removeEventListener('pointerup', finish)
+      handle.removeEventListener('pointercancel', finish)
+      if (endEvent.type === 'pointerup' && target) moveColumn(key, target)
+      setDraggedColumn(null)
+      setDropColumn(null)
+    }
+
+    setDraggedColumn(key)
+    handle.setPointerCapture(pointerId)
+    handle.addEventListener('pointermove', onPointerMove)
+    handle.addEventListener('pointerup', finish)
+    handle.addEventListener('pointercancel', finish)
+  }
+
+  function handleColumnKey(event: KeyboardEvent<HTMLButtonElement>, key: MovableColumnKey) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const target = columnOrder[columnOrder.indexOf(key) + (event.key === 'ArrowLeft' ? -1 : 1)]
+    if (target) moveColumn(key, target)
+  }
+
   useEffect(() => {
     try {
       localStorage.setItem(COLUMN_WIDTHS_STORAGE_KEY, JSON.stringify(columnWidths))
@@ -333,7 +423,9 @@ function App() {
   }
 
   function resetColumnWidths() {
+    if (!window.confirm('Voltar à ordem e às larguras originais das colunas?')) return
     setColumnWidths(DEFAULT_COLUMN_WIDTHS)
+    setColumnOrder(DEFAULT_COLUMN_ORDER)
   }
 
   useEffect(() => {
@@ -1075,7 +1167,7 @@ function App() {
               <div>
                 <div className="section-kicker">BASE OPERACIONAL</div>
                 <h2>Planilha de clientes e leads</h2>
-                <p>Edite os dados diretamente nas células. Arraste a borda dos títulos para ajustar a largura de cada coluna.</p>
+                <p>Edite os dados diretamente nas células. Arraste um título para mudar a ordem e a borda para ajustar a largura.</p>
               </div>
               <div className="sheet-tools">
                 <label className="file-button">
@@ -1088,7 +1180,7 @@ function App() {
                 </label>
                 <button className="button secondary" onClick={() => void exportExcel(false)}>↓ Exportar Excel</button>
                 <button className="button ghost" onClick={() => void exportExcel(true)}>Modelo .xlsx</button>
-                <button className="button ghost reset-columns" onClick={resetColumnWidths} title="Restaurar as larguras originais das colunas">↔ Redefinir colunas</button>
+                <button className="button ghost reset-columns" onClick={resetColumnWidths} title="Restaurar a ordem e as larguras originais das colunas">↔ Redefinir colunas</button>
               </div>
             </div>
 
@@ -1153,65 +1245,79 @@ function App() {
                 <table className="data-grid combined-grid">
                   <colgroup>
                     <col style={{ width: columnWidths.index }} />
-                    <col style={{ width: columnWidths.name }} />
-                    <col style={{ width: columnWidths.whatsapp }} />
-                    <col style={{ width: columnWidths.phone }} />
-                    <col style={{ width: columnWidths.email }} />
-                    <col style={{ width: columnWidths.source }} />
-                    <col style={{ width: columnWidths.status }} />
-                    <col style={{ width: columnWidths.priority }} />
-                    <col style={{ width: columnWidths.interest }} />
-                    <col style={{ width: columnWidths.nextStep }} />
-                    <col style={{ width: columnWidths.date }} />
+                    {columnOrder.map(key => <col key={key} style={{ width: columnWidths[key] }} />)}
                   </colgroup>
                   <thead>
                     <tr>
                       <th className="row-index resizable-header" style={{ width: columnWidths.index }}>#<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna de numeração" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'index')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.name }}>Cliente / Lead<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Cliente / Lead" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'name')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.whatsapp }}>WhatsApp<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna WhatsApp" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'whatsapp')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.phone }}>Telefone<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Telefone" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'phone')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.email }}>E-mail<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna E-mail" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'email')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.source }}>Origem<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Origem" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'source')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.status }}>Estado<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Estado" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'status')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.priority }}>Prioridade<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Prioridade" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'priority')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.interest }}>Interesse<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Interesse" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'interest')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.nextStep }}>Próximo passo<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Próximo passo" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'nextStep')} /></th>
-                      <th className="resizable-header" style={{ width: columnWidths.date }}>Cadastrado<span className="column-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna Cadastrado" title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, 'date')} /></th>
+                      {columnOrder.map(key => (
+                        <th
+                          key={key}
+                          data-column={key}
+                          className={`resizable-header${draggedColumn === key ? ' dragging' : ''}${draggedColumn && dropColumn === key && draggedColumn !== key ? ' drop-target' : ''}`}
+                          style={{ width: columnWidths[key] }}
+                        >
+                          <button type="button" className="column-mover" title="Arraste para mudar a ordem (ou use as setas do teclado)" aria-label={`Mover coluna ${COLUMN_LABELS[key]}`} onPointerDown={event => startColumnDrag(event, key)} onKeyDown={event => handleColumnKey(event, key)}>⠿ {COLUMN_LABELS[key]}</button>
+                          <span className="column-resizer" role="separator" aria-orientation="vertical" aria-label={`Redimensionar coluna ${COLUMN_LABELS[key]}`} title="Arraste para redimensionar" onPointerDown={event => startColumnResize(event, key)} />
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
                     {filteredRecords.map((record, index) => (
                       <tr key={record.id} className={`record-row status-${record.status}`}>
                         <td className="row-index">{index + 1}</td>
-                        <td className="name-cell">
-                          {record.client
-                            ? <TextCell value={record.client.full_name} onSave={value => saveClient(record.client!.id, { full_name: value })} />
-                            : <span className="missing-client">LEAD SEM CLIENTE VINCULADO</span>}
-                        </td>
-                        <td>{record.client
-                          ? <button type="button" className="whatsapp-row-button" onClick={() => openWhatsApp(record.client!, record.lead?.interest_summary)} disabled={!record.client.phone || record.client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button>
-                          : <span className="muted-cell">—</span>}
-                        </td>
-                        <td>{record.client ? <TextCell value={record.client.phone} type="tel" onSave={value => saveClient(record.client!.id, { phone: value || null })} /> : '—'}</td>
-                        <td>{record.client ? <TextCell value={record.client.email} type="email" onSave={value => saveClient(record.client!.id, { email: value || null })} /> : '—'}</td>
-                        <td>{record.client ? <TextCell value={record.client.source} onSave={value => saveClient(record.client!.id, { source: value || null })} /> : record.source ?? '—'}</td>
-                        <td>{record.lead
-                          ? <SelectCell value={record.lead.status} options={STATUS_OPTIONS} onSave={value => saveLead(record.lead!.id, { status: value })} className="stage-select" />
-                          : <span className="stage-badge stage-sem-lead">CLIENTE</span>}
-                        </td>
-                        <td>{record.lead
-                          ? <SelectCell value={record.lead.priority} options={PRIORITY_OPTIONS} onSave={value => saveLead(record.lead!.id, { priority: value })} className={`priority-select priority-${record.lead.priority}`} />
-                          : <span className="muted-cell">—</span>}
-                        </td>
-                        <td>{record.lead
-                          ? <TextCell value={record.lead.interest_summary} placeholder="Adicionar interesse" onSave={value => saveLead(record.lead!.id, { interest_summary: value || null })} />
-                          : <span className="muted-cell">—</span>}
-                        </td>
-                        <td>{record.lead
-                          ? <TextCell value={record.lead.next_step} placeholder="Definir próximo passo" onSave={value => saveLead(record.lead!.id, { next_step: value || null })} />
-                          : <span className="muted-cell">—</span>}
-                        </td>
-                        <td className="date-cell">{formatDate(record.created_at)}</td>
+                        {columnOrder.map(key => ({
+                          name: (
+                          <td key="name" className="name-cell">
+                            {record.client
+                              ? <TextCell value={record.client.full_name} onSave={value => saveClient(record.client!.id, { full_name: value })} />
+                              : <span className="missing-client">LEAD SEM CLIENTE VINCULADO</span>}
+                          </td>
+                          ),
+                          whatsapp: (
+                          <td key="whatsapp">{record.client
+                            ? <button type="button" className="whatsapp-row-button" onClick={() => openWhatsApp(record.client!, record.lead?.interest_summary)} disabled={!record.client.phone || record.client.do_not_contact} title="Abrir WhatsApp com saudação personalizada">WhatsApp ↗</button>
+                            : <span className="muted-cell">—</span>}
+                          </td>
+                          ),
+                          phone: (
+                          <td key="phone">{record.client ? <TextCell value={record.client.phone} type="tel" onSave={value => saveClient(record.client!.id, { phone: value || null })} /> : '—'}</td>
+                          ),
+                          email: (
+                          <td key="email">{record.client ? <TextCell value={record.client.email} type="email" onSave={value => saveClient(record.client!.id, { email: value || null })} /> : '—'}</td>
+                          ),
+                          source: (
+                          <td key="source">{record.client ? <TextCell value={record.client.source} onSave={value => saveClient(record.client!.id, { source: value || null })} /> : record.source ?? '—'}</td>
+                          ),
+                          status: (
+                          <td key="status">{record.lead
+                            ? <SelectCell value={record.lead.status} options={STATUS_OPTIONS} onSave={value => saveLead(record.lead!.id, { status: value })} className="stage-select" />
+                            : <span className="stage-badge stage-sem-lead">CLIENTE</span>}
+                          </td>
+                          ),
+                          priority: (
+                          <td key="priority">{record.lead
+                            ? <SelectCell value={record.lead.priority} options={PRIORITY_OPTIONS} onSave={value => saveLead(record.lead!.id, { priority: value })} className={`priority-select priority-${record.lead.priority}`} />
+                            : <span className="muted-cell">—</span>}
+                          </td>
+                          ),
+                          interest: (
+                          <td key="interest">{record.lead
+                            ? <TextCell value={record.lead.interest_summary} placeholder="Adicionar interesse" onSave={value => saveLead(record.lead!.id, { interest_summary: value || null })} />
+                            : <span className="muted-cell">—</span>}
+                          </td>
+                          ),
+                          nextStep: (
+                          <td key="nextStep">{record.lead
+                            ? <TextCell value={record.lead.next_step} placeholder="Definir próximo passo" onSave={value => saveLead(record.lead!.id, { next_step: value || null })} />
+                            : <span className="muted-cell">—</span>}
+                          </td>
+                          ),
+                          date: (
+                          <td key="date" className="date-cell">{formatDate(record.created_at)}</td>
+                          ),
+                        } satisfies Record<MovableColumnKey, ReactNode>)[key])}
                       </tr>
                     ))}
                     {filteredRecords.length === 0 && <tr><td colSpan={11}><div className="empty-state"><strong>Nenhum registro encontrado</strong><span>Altere os filtros ou cadastre um novo cliente/lead.</span></div></td></tr>}
