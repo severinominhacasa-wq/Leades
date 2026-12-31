@@ -16,6 +16,7 @@ type Client = {
   source: string | null
   notes: string | null
   do_not_contact: boolean
+  whatsapp_is_non_client: boolean
   created_at: string
   updated_at: string
   deleted_at: string | null
@@ -480,7 +481,7 @@ function App() {
     const [clientResult, leadResult, greetingResult] = await Promise.all([
       supabase
         .from('clients')
-        .select('id,owner_id,full_name,email,phone,source,notes,do_not_contact,created_at,updated_at,deleted_at')
+        .select('id,owner_id,full_name,email,phone,source,notes,do_not_contact,whatsapp_is_non_client,created_at,updated_at,deleted_at')
         .is('deleted_at', null)
         .order('updated_at', { ascending: false })
         .limit(1000),
@@ -554,7 +555,7 @@ function App() {
     setPassword('')
   }
 
-  async function saveClient(id: string, patch: Partial<Pick<Client, 'full_name' | 'email' | 'phone' | 'source' | 'notes' | 'do_not_contact'>>) {
+  async function saveClient(id: string, patch: Partial<Pick<Client, 'full_name' | 'email' | 'phone' | 'source' | 'notes' | 'do_not_contact' | 'whatsapp_is_non_client'>>) {
     if (!supabase) return false
     if (patch.full_name !== undefined && !patch.full_name.trim()) {
       setNotice('O nome do cliente não pode ficar vazio.')
@@ -568,8 +569,15 @@ function App() {
       setNotice('Não foi possível salvar o cliente: ' + error.message)
       return false
     }
+    if (patch.whatsapp_is_non_client !== undefined) {
+      const { error: contactError } = await supabase
+        .from('whatsapp_contacts')
+        .update({ is_non_client: patch.whatsapp_is_non_client, updated_at: new Date().toISOString() })
+        .eq('client_id', id)
+      if (contactError) setNotice('Cadastro atualizado, mas não foi possível sincronizar a classificação no WhatsApp: ' + contactError.message)
+    }
     setClients(current => current.map(client => client.id === id ? { ...client, ...patch, updated_at: new Date().toISOString() } : client))
-    setNotice('Alteração salva.')
+    if (patch.whatsapp_is_non_client === undefined) setNotice('Alteração salva.')
     return true
   }
 
@@ -1289,7 +1297,7 @@ function App() {
                           </td>
                           ),
                           phone: (
-                          <td key="phone">{record.client ? <TextCell value={record.client.phone} type="tel" onSave={value => saveClient(record.client!.id, { phone: value || null })} /> : '—'}</td>
+                          <td key="phone">{record.client ? <div className="phone-cell-editor"><TextCell value={record.client.phone} type="tel" onSave={value => saveClient(record.client!.id, { phone: value || null })} /><label className="wa-non-client-cell" title="Quando marcado, o número deixa de ser tratado como contato comercial"><input type="checkbox" checked={record.client.whatsapp_is_non_client} onChange={event => void saveClient(record.client!.id, { whatsapp_is_non_client: event.target.checked })} /><span>Não é cliente / pessoal</span></label></div> : '—'}</td>
                           ),
                           email: (
                           <td key="email">{record.client ? <TextCell value={record.client.email} type="email" onSave={value => saveClient(record.client!.id, { email: value || null })} /> : '—'}</td>
