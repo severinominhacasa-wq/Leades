@@ -1310,3 +1310,34 @@ body { background: var(--canvas); }
 .phone-cell-editor { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .wa-non-client-cell { display: flex; align-items: center; gap: 4px; color: #8a756b; font-size: 8px; font-weight: 500; white-space: nowrap; }
 .wa-non-client-cell input { width: 11px; height: 11px; margin: 0; accent-color: #a85b50; }
+
+
+/* Controle do agente WhatsApp local */
+.wa-agent-control { display: flex; flex-direction: column; gap: 12px; padding: 17px 20px; border: 1px solid #dfe9e2; border-radius: 13px; background: #fff; box-shadow: 0 3px 12px rgba(24,58,44,.035); }
+.wa-agent-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.wa-agent-heading h3 { margin: 0; color: #233b30; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; }
+.wa-agent-heading p:last-child { margin: 5px 0 0; color: #84938a; font-size: 10px; }
+.wa-agent-indicator { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid #e6e9e7; border-radius: 20px; color: #65736b; background: #f7f8f7; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.wa-agent-indicator > span { width: 7px; height: 7px; border-radius: 50%; background: #9aa49e; }
+.wa-agent-indicator.online { border-color: #d5e9dc; color: #256344; background: #f0f8f2; }
+.wa-agent-indicator.online > span { background: #2f9861; }
+.wa-agent-details { display: flex; flex-wrap: wrap; gap: 8px 22px; color: #78867e; font-size: 10px; }
+.wa-agent-details strong { color: #52665a; }
+.wa-agent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wa-agent-actions .button { min-height: 34px; padding: 7px 12px; font-size: 10px; }
+.wa-agent-pairing { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+.wa-agent-pairing > p { flex-basis: 100%; margin: 0; color: #66766d; font-size: 11px; }
+.wa-agent-code { display: flex; flex-basis: 100%; flex-direction: column; gap: 6px; max-width: 520px; padding: 12px; border: 1px dashed #b9d4c3; border-radius: 9px; background: #f6faf7; }
+.wa-agent-code > span { color: #5c7566; font-size: 9px; font-weight: 700; text-transform: uppercase; }
+.wa-agent-code > strong { color: #1f5b3c; font-family: ui-monospace, monospace; font-size: 26px; letter-spacing: .18em; }
+.wa-agent-code p, .wa-agent-help, .wa-agent-feedback, .wa-agent-safety, .wa-agent-error { margin: 0; font-size: 10px; line-height: 1.55; }
+.wa-agent-code p, .wa-agent-help { color: #718078; }
+.wa-agent-code code { padding: 2px 4px; border-radius: 4px; background: #e9f1eb; color: #315a43; }
+.wa-agent-feedback { color: #326c4d; }
+.wa-agent-safety { color: #8b9890; }
+.wa-agent-error { color: #a54d43; }
+@media (max-width: 640px) {
+  .wa-agent-heading { flex-direction: column; }
+  .wa-agent-actions { display: grid; grid-template-columns: 1fr; }
+  .wa-agent-actions .button { width: 100%; }
+}
