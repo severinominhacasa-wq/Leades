@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
+import WhatsAppAgentControls from './WhatsAppAgentControls'
 
 type ClientOption = {
   id: string
@@ -168,6 +169,7 @@ export default function WhatsAppConversations({ ownerId, clients }: Props) {
 
   return (
     <section className="wa-conversations">
+      <WhatsAppAgentControls />
       <div className="wa-conversations-heading">
         <div>
           <p className="section-kicker">ATENDIMENTO WHATSAPP</p>
