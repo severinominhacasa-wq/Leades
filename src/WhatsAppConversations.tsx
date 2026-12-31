@@ -174,7 +174,7 @@ export default function WhatsAppConversations({ ownerId, clients }: Props) {
           <h2>Conversas</h2>
           <p>Contatos recebidos pelo WhatsApp, mesmo antes de serem cadastrados como clientes.</p>
         </div>
-        <button className="button secondary" type="button" onClick={() => void loadContacts()} disabled={loading}>↻ Atualizar</button>
+        <button className="button secondary" type="button" onClick={() => { void loadContacts().then(() => { if (selected) void loadMessages(selected.id) }) }} disabled={loading || loadingMessages}>↻ Atualizar</button>
       </div>
 
       {feedback && <div className="notice-bar" role="status">{feedback}<button type="button" onClick={() => setFeedback('')} aria-label="Fechar aviso">×</button></div>}
