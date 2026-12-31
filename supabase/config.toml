@@ -1,2 +1,4 @@
+project_id = "quvycgetnrpbjuxlczii"
+
 [functions.whatsapp-agent-control]
 verify_jwt = false
