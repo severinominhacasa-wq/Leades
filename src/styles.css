@@ -1305,3 +1305,8 @@ body { background: var(--canvas); }
   .wa-message-history { min-height: 220px; }
   .wa-message-incoming { max-width: 96%; }
 }
+
+
+.phone-cell-editor { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.wa-non-client-cell { display: flex; align-items: center; gap: 4px; color: #8a756b; font-size: 8px; font-weight: 500; white-space: nowrap; }
+.wa-non-client-cell input { width: 11px; height: 11px; margin: 0; accent-color: #a85b50; }
