@@ -5,6 +5,7 @@ import ExcelJS from '@andreeewill/exceljs'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import WhatsAppTemplates from './WhatsAppTemplates'
 import WhatsAppConversations from './WhatsAppConversations'
+import WhatsAppAgentControls from './WhatsAppAgentControls'
 import { buildWhatsAppUrl, DEFAULT_GREETING_TEMPLATES, type GreetingTemplate } from './lib/whatsapp'
 
 type Client = {
@@ -1174,7 +1175,10 @@ function App() {
           {showGreetingSettings ? (
             <WhatsAppTemplates templates={greetingTemplates} onSave={saveGreetingTemplate} />
           ) : showConversations ? (
-            <WhatsAppConversations ownerId={session.user.id} clients={clients} />
+            <>
+              <WhatsAppAgentControls />
+              <WhatsAppConversations ownerId={session.user.id} clients={clients} />
+            </>
           ) : (
             <>
           <section className="sheet-panel">
