@@ -141,6 +141,9 @@ export default function WhatsAppAgentControls() {
           <button type="button" className="button primary" onClick={() => void createPairingCode()} disabled={busy}>
             {busy ? 'Gerando código…' : 'Vincular computador Ubuntu'}
           </button>
+          <button type="button" className="button secondary" onClick={() => void loadStatus()} disabled={busy}>
+            ↻ Verificar status
+          </button>
           {pairingCode && (
             <div className="wa-agent-code">
               <span>Código de vinculação (uso único)</span>
