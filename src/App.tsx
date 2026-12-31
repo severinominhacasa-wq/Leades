@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js'
 import ExcelJS from '@andreeewill/exceljs'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import WhatsAppTemplates from './WhatsAppTemplates'
+import WhatsAppConversations from './WhatsAppConversations'
 import { buildWhatsAppUrl, DEFAULT_GREETING_TEMPLATES, type GreetingTemplate } from './lib/whatsapp'
 
 type Client = {
@@ -312,6 +313,7 @@ function App() {
   const [importPreview, setImportPreview] = useState<ImportCandidate[] | null>(null)
   const [importFileName, setImportFileName] = useState('')
   const [showGreetingSettings, setShowGreetingSettings] = useState(false)
+  const [showConversations, setShowConversations] = useState(false)
   const [greetingTemplates, setGreetingTemplates] = useState<GreetingTemplate[]>([])
   const [columnWidths, setColumnWidths] = useState<Record<SheetColumnKey, number>>(() => {
     try {
@@ -1123,11 +1125,14 @@ function App() {
       <aside className="sidebar">
         <div className="brand-lockup"><span className="brand-icon">L</span><span>LEADES</span></div>
         <div className="sidebar-caption">GESTÃO COMERCIAL</div>
-        <button className={!showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => setShowGreetingSettings(false)} title="Clientes e Leads" aria-label="Clientes e Leads">
+        <button className={!showGreetingSettings && !showConversations ? 'side-link active' : 'side-link'} onClick={() => { setShowGreetingSettings(false); setShowConversations(false) }} title="Clientes e Leads" aria-label="Clientes e Leads">
           <span className="side-symbol">▦</span><span className="side-link-label">Planilha</span>
         </button>
-        <button className={showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => setShowGreetingSettings(true)} title="Saudações WhatsApp" aria-label="Saudações WhatsApp">
+        <button className={showGreetingSettings ? 'side-link active' : 'side-link'} onClick={() => { setShowGreetingSettings(true); setShowConversations(false) }} title="Saudações WhatsApp" aria-label="Saudações WhatsApp">
           <span className="side-symbol">✉</span><span className="side-link-label">WhatsApp</span>
+        </button>
+        <button className={showConversations ? 'side-link active' : 'side-link'} onClick={() => { setShowGreetingSettings(false); setShowConversations(true) }} title="Conversas WhatsApp" aria-label="Conversas WhatsApp">
+          <span className="side-symbol">☏</span><span className="side-link-label">Conversas</span>
         </button>
         <div className="sidebar-note">
           <span className="note-icon">↗</span>
@@ -1148,18 +1153,20 @@ function App() {
         <header className="topbar">
           <div>
             <p className="eyebrow">PAINEL DE GESTÃO</p>
-            <h1>{showGreetingSettings ? 'Saudações WhatsApp' : 'Clientes e Leads'}</h1>
-            <p className="topbar-subtitle">{showGreetingSettings ? 'Personalize as mensagens de primeiro contato.' : 'Todos os registros em uma única planilha.'}</p>
+            <h1>{showGreetingSettings ? 'Saudações WhatsApp' : showConversations ? 'Conversas WhatsApp' : 'Clientes e Leads'}</h1>
+            <p className="topbar-subtitle">{showGreetingSettings ? 'Personalize as mensagens de primeiro contato.' : showConversations ? 'Acompanhe as mensagens recebidas e organize seus contatos.' : 'Todos os registros em uma única planilha.'}</p>
           </div>
           <div className="topbar-actions">
             <span className="connection-pill"><i /> Supabase conectado</span>
-            {!showGreetingSettings && <button className="button primary" onClick={openNewModal}>＋ Novo cadastro</button>}
+            {!showGreetingSettings && !showConversations && <button className="button primary" onClick={openNewModal}>＋ Novo cadastro</button>}
           </div>
         </header>
 
         <div className="page-content">
           {showGreetingSettings ? (
             <WhatsAppTemplates templates={greetingTemplates} onSave={saveGreetingTemplate} />
+          ) : showConversations ? (
+            <WhatsAppConversations ownerId={session.user.id} clients={clients} />
           ) : (
             <>
           <section className="sheet-panel">
