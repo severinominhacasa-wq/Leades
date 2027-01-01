@@ -45,7 +45,7 @@ function formatDate(value: string) {
 function contactLabel(contact: WhatsAppContact) {
   const name = contact.display_name?.trim() ?? ''
   if (name && digits(name).length < 10) return name
-  return `Cliente sem nome + ${formatPhone(contact.phone_e164)}`
+  return `Cliente sem nome — ${formatPhone(contact.phone_e164)}`
 }
 
 export default function WhatsAppConversations({ ownerId, clients, leads }: Props) {
@@ -60,7 +60,7 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [totalMessages, setTotalMessages] = useState(0)
-  const [messagesWithoutContact, setMessagesWithoutContact] = useState(0)
+  const [messagesWithoutContact, setMessagesWithoutContact] = useState(0)\n  const [pendingMessages, setPendingMessages] = useState(0)
 
   const selected = contacts.find(contact => contact.id === selectedId) ?? null
   const linkedClient = selected?.client_id ? clients.find(client => client.id === selected.client_id) ?? null : null
@@ -77,7 +77,7 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
   const loadContacts = useCallback(async () => {
     if (!supabase) return
     setLoading(true)
-    const [contactResult, messageCountResult, orphanResult] = await Promise.all([
+    const [contactResult, messageCountResult, orphanResult, pendingResult] = await Promise.all([
       supabase.from('whatsapp_contacts')
         .select('id,owner_id,client_id,display_name,phone_e164,chat_jid,phone_jid,lid,is_non_client,updated_at')
         .eq('owner_id', ownerId).order('updated_at', { ascending: false }).limit(500),
@@ -86,14 +86,14 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
       supabase.from('whatsapp_messages_temp')
         .select('id', { count: 'exact', head: true }).eq('owner_id', ownerId).is('contact_id', null),
     ])
-    if (contactResult.error || messageCountResult.error || orphanResult.error) {
-      setFeedback('Não foi possível concluir a verificação: ' + (contactResult.error?.message ?? messageCountResult.error?.message ?? orphanResult.error?.message ?? 'erro desconhecido'))
+    if (contactResult.error || messageCountResult.error || orphanResult.error || pendingResult.error) {
+      setFeedback('Não foi possível concluir a verificação: ' + (contactResult.error?.message ?? messageCountResult.error?.message ?? orphanResult.error?.message ?? pendingResult.error?.message ?? 'erro desconhecido'))
     } else {
       const rows = (contactResult.data ?? []) as WhatsAppContact[]
       setContacts(rows)
       setSelectedId(current => current && rows.some(row => row.id === current) ? current : rows[0]?.id ?? null)
       setTotalMessages(messageCountResult.count ?? 0)
-      setMessagesWithoutContact(orphanResult.count ?? 0)
+      setMessagesWithoutContact(orphanResult.count ?? 0)\n      setPendingMessages(pendingResult.count ?? 0)
     }
     setLoading(false)
   }, [ownerId])
@@ -168,7 +168,7 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
       <div className="notice-bar" role="status">
         <strong>Identificação de contatos:</strong> {pendingContacts.length} aguardando confirmação · {possibleMatchCount} possível(is) correspondência(s) no CRM.
         <br />
-        <strong>Integridade:</strong> {totalMessages} mensagens · {messagesWithoutContact} sem contato.
+        <strong>Integridade:</strong> {totalMessages} mensagens · {pendingMessages} aguardando processamento · {messagesWithoutContact} sem contato.
         {messagesWithoutContact > 0 ? ' Há mensagens que precisam de revisão.' : ' Nenhuma mensagem sem contato foi encontrada.'}
       </div>
       {feedback && <div className="notice-bar" role="status">{feedback}<button type="button" onClick={() => setFeedback('')} aria-label="Fechar aviso">×</button></div>}
