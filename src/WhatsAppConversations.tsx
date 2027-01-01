@@ -85,6 +85,8 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
         .select('id', { count: 'exact', head: true }).eq('owner_id', ownerId),
       supabase.from('whatsapp_messages_temp')
         .select('id', { count: 'exact', head: true }).eq('owner_id', ownerId).is('contact_id', null),
+      supabase.from('whatsapp_messages_temp')
+        .select('id', { count: 'exact', head: true }).eq('owner_id', ownerId).eq('processing_status', 'pending'),
     ])
     if (contactResult.error || messageCountResult.error || orphanResult.error || pendingResult.error) {
       setFeedback('Não foi possível concluir a verificação: ' + (contactResult.error?.message ?? messageCountResult.error?.message ?? orphanResult.error?.message ?? pendingResult.error?.message ?? 'erro desconhecido'))
