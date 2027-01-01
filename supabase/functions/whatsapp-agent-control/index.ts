@@ -176,7 +176,7 @@ async function handle(request: Request) {
           phone_e164: phone,
           phone_jid: typeof body.phone_jid === "string" ? body.phone_jid.slice(0, 180) : null,
           lid: typeof body.lid === "string" ? body.lid.slice(0, 180) : null,
-          display_name: typeof body.contact_name === "string" ? body.contact_name.slice(0, 160) : null,
+          display_name: typeof body.contact_name === "string" && body.contact_name.trim() ? body.contact_name.trim().slice(0, 160) : (phone ? `Cliente sem nome + ${phone}` : "Cliente sem nome"),
         })
         .select("id,is_non_client")
         .single();
