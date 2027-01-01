@@ -47,6 +47,15 @@ function contactLabel(contact: WhatsAppContact) {
   if (name && digits(name).length < 10) return name
   return `Cliente sem nome — ${formatPhone(contact.phone_e164)}`
 }
+function messageStatusLabel(message: WhatsAppMessage) {
+  if (message.processing_status === 'matched') return 'Associação confirmada'
+  if (message.processing_status === 'ignored') return 'Ignorada'
+  if (message.processing_status === 'imported') return 'Importada'
+  if (message.processing_status === 'pending' && message.message_type === 'chat') return 'Aguardando identificação'
+  if (message.processing_status === 'pending' && message.has_media) return 'Mídia pendente de tratamento'
+  if (message.processing_status === 'pending') return 'Notificação pendente de classificação'
+  return message.processing_status
+}
 
 export default function WhatsAppConversations({ ownerId, clients, leads }: Props) {
   const [contacts, setContacts] = useState<WhatsAppContact[]>([])
@@ -197,7 +206,7 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
       <div className="notice-bar" role="status">
         <strong>Identificação de contatos:</strong> {pendingContacts.length} aguardando confirmação · {possibleMatchCount} possível(is) correspondência(s) no CRM.
         <br />
-        <strong>Integridade:</strong> {totalMessages} mensagens · {pendingMessages} aguardando processamento · {messagesWithoutContact} sem contato.
+        <strong>Integridade:</strong> {totalMessages} mensagens · {pendingMessages} aguardando revisão · {messagesWithoutContact} sem contato.
         {messagesWithoutContact > 0 ? ' Há mensagens que precisam de revisão.' : ' Nenhuma mensagem sem contato foi encontrada.'}
       </div>
       {feedback && <div className="notice-bar" role="status">{feedback}<button type="button" onClick={() => setFeedback('')} aria-label="Fechar aviso">×</button></div>}
@@ -264,7 +273,7 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
                 ) : messages.map(message => (
                   <article className="wa-message-incoming" key={message.id}>
                     <p>{message.body || (message.has_media ? 'Mensagem com mídia não exibida nesta versão.' : 'Mensagem sem texto.')}</p>
-                    <footer>{formatDate(message.occurred_at || message.received_at)} · {message.processing_status === 'pending' ? 'Aguardando associação' : message.processing_status}</footer>
+                    <footer>{formatDate(message.occurred_at || message.received_at)} · {messageStatusLabel(message)}</footer>
                   </article>
                 ))}
               </div>
