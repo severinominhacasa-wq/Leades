@@ -151,10 +151,35 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
     setFeedback('Contato atualizado.'); setSaving(false)
   }
   async function confirmAssociation() {
-    if (!selected || !draftClientId) { setFeedback('Escolha um cliente antes de confirmar a associação.'); return }
+    if (!supabase || !selected || !draftClientId) {
+      setFeedback('Escolha um cliente antes de confirmar a associação.')
+      return
+    }
     const client = clients.find(item => item.id === draftClientId)
-    if (!client) { setFeedback('O cliente selecionado não está disponível na lista atual.'); return }
-    await saveContact({ client_id: client.id })
+    if (!client) {
+      setFeedback('O cliente selecionado não está disponível na lista atual.')
+      return
+    }
+
+    setSaving(true)
+    setFeedback('')
+    const { data, error } = await supabase.functions.invoke('whatsapp-agent-control', {
+      body: {
+        action: 'confirm_contact_association',
+        contact_id: selected.id,
+        client_id: client.id,
+      },
+    })
+    if (error || data?.error) {
+      setFeedback(data?.error || 'Não foi possível confirmar a associação. Tente novamente.')
+      setSaving(false)
+      return
+    }
+
+    setFeedback(`Associação confirmada. ${data?.matched_messages ?? 0} mensagem(ns) pendente(s) vinculada(s) ao cliente.`)
+    setSaving(false)
+    await loadContacts()
+    await loadMessages(selected.id)
   }
   async function saveName() { await saveContact({ display_name: draftName.trim() || null }) }
   const selectedIsLead = Boolean(selected?.client_id && leadClientIds.has(selected.client_id))
