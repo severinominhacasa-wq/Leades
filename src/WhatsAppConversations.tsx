@@ -60,7 +60,8 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [totalMessages, setTotalMessages] = useState(0)
-  const [messagesWithoutContact, setMessagesWithoutContact] = useState(0)\n  const [pendingMessages, setPendingMessages] = useState(0)
+  const [messagesWithoutContact, setMessagesWithoutContact] = useState(0)
+  const [pendingMessages, setPendingMessages] = useState(0)
 
   const selected = contacts.find(contact => contact.id === selectedId) ?? null
   const linkedClient = selected?.client_id ? clients.find(client => client.id === selected.client_id) ?? null : null
@@ -95,7 +96,8 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
       setContacts(rows)
       setSelectedId(current => current && rows.some(row => row.id === current) ? current : rows[0]?.id ?? null)
       setTotalMessages(messageCountResult.count ?? 0)
-      setMessagesWithoutContact(orphanResult.count ?? 0)\n      setPendingMessages(pendingResult.count ?? 0)
+      setMessagesWithoutContact(orphanResult.count ?? 0)
+      setPendingMessages(pendingResult.count ?? 0)
     }
     setLoading(false)
   }, [ownerId])
