@@ -14,7 +14,7 @@ type WhatsAppMessage = {
 }
 type Props = { ownerId: string; clients: ClientOption[]; leads: LeadOption[] }
 
-function digits(value: string | null | undefined) { return (value ?? '').replace(/\\D/g, '') }
+function digits(value: string | null | undefined) { return (value ?? '').replace(/\D/g, '') }
 function phoneKeys(value: string | null | undefined) {
   const raw = digits(value)
   const keys = new Set<string>()
