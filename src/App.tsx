@@ -1177,7 +1177,7 @@ function App() {
           ) : showConversations ? (
             <>
               <WhatsAppAgentControls />
-              <WhatsAppConversations ownerId={session.user.id} clients={clients} />
+              <WhatsAppConversations ownerId={session.user.id} clients={clients} leads={leads} />
             </>
           ) : (
             <>
