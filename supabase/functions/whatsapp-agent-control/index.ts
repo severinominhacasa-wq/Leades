@@ -225,6 +225,65 @@ async function handle(request: Request) {
   const user = await authenticatedUser(request);
   if (!user) return json({ error: "Sessão do CRM inválida ou expirada." }, 401);
 
+  if (action === "confirm_contact_association") {
+    const contactId = typeof body.contact_id === "string" ? body.contact_id : "";
+    const clientId = typeof body.client_id === "string" ? body.client_id : "";
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(contactId) || !uuidPattern.test(clientId)) {
+      return json({ error: "Contato ou cliente inválido." }, 400);
+    }
+
+    const { data: client, error: clientError } = await admin.from("clients")
+      .select("id")
+      .eq("id", clientId)
+      .eq("owner_id", user.id)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (clientError) return json({ error: "Não foi possível validar o cliente selecionado." }, 500);
+    if (!client) return json({ error: "O cliente selecionado não pertence a esta conta ou não está disponível." }, 404);
+
+    const { data: contact, error: contactError } = await admin.from("whatsapp_contacts")
+      .select("id,client_id,is_non_client")
+      .eq("id", contactId)
+      .eq("owner_id", user.id)
+      .maybeSingle();
+    if (contactError) return json({ error: "Não foi possível consultar o contato WhatsApp." }, 500);
+    if (!contact) return json({ error: "Contato WhatsApp não encontrado nesta conta." }, 404);
+    if (contact.is_non_client) return json({ error: "Este contato está classificado como pessoal / não cliente." }, 409);
+    if (contact.client_id && contact.client_id !== clientId) {
+      return json({ error: "Este contato já está associado a outro cliente. Revise a associação antes de continuar." }, 409);
+    }
+
+    if (!contact.client_id) {
+      const { data: updatedContact, error: updateContactError } = await admin.from("whatsapp_contacts")
+        .update({ client_id: clientId, updated_at: new Date().toISOString() })
+        .eq("id", contactId)
+        .eq("owner_id", user.id)
+        .is("client_id", null)
+        .select("id")
+        .maybeSingle();
+      if (updateContactError) return json({ error: "Não foi possível confirmar a associação do contato." }, 500);
+      if (!updatedContact) {
+        return json({ error: "O contato foi alterado por outra ação. Atualize a tela e confira a associação." }, 409);
+      }
+    }
+
+    const { data: matchedMessages, error: messagesError } = await admin.from("whatsapp_messages_temp")
+      .update({ processing_status: "matched" })
+      .eq("owner_id", user.id)
+      .eq("contact_id", contactId)
+      .eq("processing_status", "pending")
+      .select("id");
+    if (messagesError) {
+      return json({
+        error: "O contato foi associado, mas não foi possível atualizar o status das mensagens. Repita a confirmação para concluir.",
+        association_saved: true,
+      }, 500);
+    }
+
+    return json({ ok: true, association_saved: true, matched_messages: matchedMessages?.length ?? 0 });
+  }
+
   if (action === "pair_start") {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
