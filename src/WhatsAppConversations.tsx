@@ -47,6 +47,15 @@ function contactLabel(contact: WhatsAppContact) {
   if (name && digits(name).length < 10) return name
   return `Cliente sem nome — ${formatPhone(contact.phone_e164)}`
 }
+function messageStatusLabel(message: WhatsAppMessage) {
+  if (message.processing_status === 'matched') return 'Associação confirmada'
+  if (message.processing_status === 'ignored') return 'Ignorada'
+  if (message.processing_status === 'imported') return 'Importada'
+  if (message.processing_status === 'pending' && message.message_type === 'chat') return 'Aguardando identificação'
+  if (message.processing_status === 'pending' && message.has_media) return 'Mídia pendente de tratamento'
+  if (message.processing_status === 'pending') return 'Notificação pendente de classificação'
+  return message.processing_status
+}
 
 export default function WhatsAppConversations({ ownerId, clients, leads }: Props) {
   const [contacts, setContacts] = useState<WhatsAppContact[]>([])
@@ -151,10 +160,35 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
     setFeedback('Contato atualizado.'); setSaving(false)
   }
   async function confirmAssociation() {
-    if (!selected || !draftClientId) { setFeedback('Escolha um cliente antes de confirmar a associação.'); return }
+    if (!supabase || !selected || !draftClientId) {
+      setFeedback('Escolha um cliente antes de confirmar a associação.')
+      return
+    }
     const client = clients.find(item => item.id === draftClientId)
-    if (!client) { setFeedback('O cliente selecionado não está disponível na lista atual.'); return }
-    await saveContact({ client_id: client.id })
+    if (!client) {
+      setFeedback('O cliente selecionado não está disponível na lista atual.')
+      return
+    }
+
+    setSaving(true)
+    setFeedback('')
+    const { data, error } = await supabase.functions.invoke('whatsapp-agent-control', {
+      body: {
+        action: 'confirm_contact_association',
+        contact_id: selected.id,
+        client_id: client.id,
+      },
+    })
+    if (error || data?.error) {
+      setFeedback(data?.error || 'Não foi possível confirmar a associação. Tente novamente.')
+      setSaving(false)
+      return
+    }
+
+    setFeedback(`Associação confirmada. ${data?.matched_messages ?? 0} mensagem(ns) pendente(s) vinculada(s) ao cliente.`)
+    setSaving(false)
+    await loadContacts()
+    await loadMessages(selected.id)
   }
   async function saveName() { await saveContact({ display_name: draftName.trim() || null }) }
   const selectedIsLead = Boolean(selected?.client_id && leadClientIds.has(selected.client_id))
@@ -172,7 +206,7 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
       <div className="notice-bar" role="status">
         <strong>Identificação de contatos:</strong> {pendingContacts.length} aguardando confirmação · {possibleMatchCount} possível(is) correspondência(s) no CRM.
         <br />
-        <strong>Integridade:</strong> {totalMessages} mensagens · {pendingMessages} aguardando processamento · {messagesWithoutContact} sem contato.
+        <strong>Integridade:</strong> {totalMessages} mensagens · {pendingMessages} aguardando revisão · {messagesWithoutContact} sem contato.
         {messagesWithoutContact > 0 ? ' Há mensagens que precisam de revisão.' : ' Nenhuma mensagem sem contato foi encontrada.'}
       </div>
       {feedback && <div className="notice-bar" role="status">{feedback}<button type="button" onClick={() => setFeedback('')} aria-label="Fechar aviso">×</button></div>}
@@ -239,7 +273,7 @@ export default function WhatsAppConversations({ ownerId, clients, leads }: Props
                 ) : messages.map(message => (
                   <article className="wa-message-incoming" key={message.id}>
                     <p>{message.body || (message.has_media ? 'Mensagem com mídia não exibida nesta versão.' : 'Mensagem sem texto.')}</p>
-                    <footer>{formatDate(message.occurred_at || message.received_at)} · {message.processing_status === 'pending' ? 'Aguardando associação' : message.processing_status}</footer>
+                    <footer>{formatDate(message.occurred_at || message.received_at)} · {messageStatusLabel(message)}</footer>
                   </article>
                 ))}
               </div>

@@ -225,6 +225,41 @@ async function handle(request: Request) {
   const user = await authenticatedUser(request);
   if (!user) return json({ error: "Sessão do CRM inválida ou expirada." }, 401);
 
+  if (action === "confirm_contact_association") {
+    const contactId = typeof body.contact_id === "string" ? body.contact_id : "";
+    const clientId = typeof body.client_id === "string" ? body.client_id : "";
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(contactId) || !uuidPattern.test(clientId)) {
+      return json({ error: "Contato ou cliente inválido." }, 400);
+    }
+
+    // A associação e a atualização das mensagens acontecem no mesmo RPC
+    // transacional: se qualquer comando falhar, o PostgreSQL reverte ambos.
+    const { data, error } = await admin.rpc("confirm_whatsapp_contact_association", {
+      p_owner_id: user.id,
+      p_contact_id: contactId,
+      p_client_id: clientId,
+    });
+
+    if (error) {
+      console.error("Falha ao confirmar associação WhatsApp:", error);
+      return json({ error: "Não foi possível concluir a associação. Nenhuma alteração parcial foi confirmada." }, 500);
+    }
+    if (!data?.ok) {
+      const status = Number(data?.status);
+      return json(
+        { error: data?.error || "Não foi possível confirmar a associação." },
+        [404, 409].includes(status) ? status : 400,
+      );
+    }
+
+    return json({
+      ok: true,
+      association_saved: true,
+      matched_messages: Number(data.matched_messages ?? 0),
+    });
+  }
+
   if (action === "pair_start") {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
