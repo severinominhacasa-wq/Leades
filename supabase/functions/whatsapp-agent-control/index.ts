@@ -272,6 +272,7 @@ async function handle(request: Request) {
       .update({ processing_status: "matched" })
       .eq("owner_id", user.id)
       .eq("contact_id", contactId)
+      .eq("message_type", "chat")
       .eq("processing_status", "pending")
       .select("id");
     if (messagesError) {
